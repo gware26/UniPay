@@ -1,11 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { StoreData } from "./types.js";
 import { createSeed } from "./seed.js";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.VERCEL
   ? join(tmpdir(), "unipay-demo")
   : join(__dirname, "..", "data");

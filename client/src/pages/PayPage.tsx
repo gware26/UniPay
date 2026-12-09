@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
+import { Check, CheckCircle2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
@@ -9,6 +9,14 @@ import { StatusBadge } from "../components/StatusBadge";
 import type { PaymentRequest, Provider } from "../types";
 
 type Step = "details" | "source" | "review" | "processing" | "result";
+
+const STEP_LIST: { key: Step; label: string }[] = [
+  { key: "details", label: "1. Request" },
+  { key: "source", label: "2. Source" },
+  { key: "review", label: "3. Safe-Pay Quote" },
+  { key: "processing", label: "4. Processing" },
+  { key: "result", label: "5. Result" },
+];
 
 export function PayPage() {
   const { id = "" } = useParams();
@@ -23,6 +31,7 @@ export function PayPage() {
   const [busy, setBusy] = useState(false);
 
   const shieldCopy = LOCALES[locale];
+  const currentStepIndex = STEP_LIST.findIndex((s) => s.key === step);
 
   useEffect(() => {
     void api.providers().then((list) => {
@@ -150,14 +159,25 @@ export function PayPage() {
     return (
       <div className="page card">
         <h1>Payment request not available</h1>
-        <p className="error">{error}</p>
-        <Link className="btn" to="/customer">
-          Back to customer dashboard
-        </Link>
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <div className="actions">
+          <Link className="btn" to="/customer">
+            Back to customer dashboard
+          </Link>
+        </div>
       </div>
     );
   }
-  if (!request) return <div className="page center">Resolving payment request…</div>;
+  if (!request) {
+    return (
+      <div className="page center" role="status" aria-live="polite">
+        <div className="spinner" aria-hidden="true" />
+        <p className="muted">Resolving payment request…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
@@ -165,8 +185,25 @@ export function PayPage() {
       <h1>{request.merchant.name}</h1>
       <p className="muted">{request.description}</p>
 
+      <nav className="stepper" aria-label="Payment progress">
+        {STEP_LIST.map((item, idx) => {
+          const stateClass =
+            idx < currentStepIndex ? "done" : idx === currentStepIndex ? "active" : "";
+          return (
+            <span
+              key={item.key}
+              className={`stepper-item ${stateClass}`}
+              aria-current={idx === currentStepIndex ? "step" : undefined}
+            >
+              {idx < currentStepIndex && <Check size={13} aria-hidden="true" />}
+              <span>{item.label}</span>
+            </span>
+          );
+        })}
+      </nav>
+
       {step === "details" && (
-        <div className="card">
+        <div className="card card-accent">
           <h3>Payment request details</h3>
           <div className="row">
             <span>Merchant</span>
@@ -181,8 +218,8 @@ export function PayPage() {
             <span>{request.destinationProvider.shortName} (simulated)</span>
           </div>
           <div className="row">
-            <span>Amount</span>
-            <strong>{etb(request.amountEtb)}</strong>
+            <span>Requested amount</span>
+            <strong className="num">{etb(request.amountEtb)}</strong>
           </div>
           <div className="row">
             <span>Reference</span>
@@ -192,16 +229,25 @@ export function PayPage() {
             <span>Request ID</span>
             <span className="mono small">{request.id}</span>
           </div>
-          <div className="row">
+          <div className="row" style={{ borderBottom: 0 }}>
             <span>Status</span>
             <StatusBadge status={request.status} />
           </div>
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="actions">
-            <button className="btn btn-primary" onClick={() => setStep("source")}>
+            <button type="button" className="btn btn-primary" onClick={() => setStep("source")}>
               Select payment source
             </button>
-            <button className="btn btn-danger" disabled={busy} onClick={() => void authorize(false)}>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={busy}
+              onClick={() => void authorize(false)}
+            >
               Cancel payment
             </button>
           </div>
@@ -209,39 +255,48 @@ export function PayPage() {
       )}
 
       {step === "source" && (
-        <div className="card">
+        <div className="card card-accent">
           <h3>Select a simulated payment source</h3>
           <p className="small muted">
             These options are illustrative. They are not live provider logins.
           </p>
-          <div className="grid" style={{ marginTop: 12 }}>
-            {providers.map((p) => (
-              <button
-                type="button"
-                key={p.id}
-                className={`provider ${sourceId === p.id ? "selected" : ""}`}
-                onClick={() => setSourceId(p.id)}
-              >
-                <div>
-                  <strong>
-                    {p.shortName} — Simulated provider
-                  </strong>
-                  <div className="small muted">{p.name}</div>
-                  <div className="small muted">{p.description}</div>
-                </div>
-              </button>
-            ))}
+          <div className="grid" style={{ marginTop: 12 }} role="radiogroup" aria-label="Payment source">
+            {providers.map((p) => {
+              const selected = sourceId === p.id;
+              return (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  key={p.id}
+                  className={`provider ${selected ? "selected" : ""}`}
+                  onClick={() => setSourceId(p.id)}
+                >
+                  <div>
+                    <strong>{p.shortName} — Simulated provider</strong>
+                    <div className="small muted">{p.name}</div>
+                    <div className="small muted">{p.description}</div>
+                  </div>
+                  {selected && <CheckCircle2 size={20} color="#0f766e" aria-hidden="true" />}
+                </button>
+              );
+            })}
           </div>
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="actions">
             <button
+              type="button"
               className="btn btn-primary"
               disabled={!sourceId || busy}
               onClick={() => void quote()}
             >
-              Get quote
+              {busy ? "Generating quote…" : "Get quote"}
             </button>
-            <button className="btn" onClick={() => setStep("details")}>
+            <button type="button" className="btn" onClick={() => setStep("details")}>
               Back
             </button>
           </div>
@@ -249,7 +304,7 @@ export function PayPage() {
       )}
 
       {step === "review" && request.quote && (
-        <div className="card">
+        <div className="card card-accent">
           <div
             style={{
               display: "flex",
@@ -257,44 +312,45 @@ export function PayPage() {
               alignItems: "center",
               gap: 12,
               flexWrap: "wrap",
-              marginBottom: 12,
-            }}
-          >
-            <h3 style={{ margin: 0 }}>Review quote &amp; authorize</h3>
-            <select
-              aria-label="Safe-Pay Shield language"
-              value={locale}
-              onChange={(e) => setLocale(e.target.value as Locale)}
-              style={{
-                border: "1px solid var(--line)",
-                borderRadius: 10,
-                padding: "6px 10px",
-                fontSize: 13,
-              }}
-            >
-              {(Object.keys(LOCALES) as Locale[]).map((code) => (
-                <option key={code} value={code}>
-                  {LOCALES[code].localeName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div
-            style={{
-              background: "#f0fdfa",
-              border: "1px solid #99f6e4",
-              borderRadius: 12,
-              padding: 12,
               marginBottom: 14,
             }}
           >
-            <strong style={{ color: "var(--teal)", display: "flex", alignItems: "center", gap: 6 }}>
-              <ShieldCheck size={16} /> {shieldCopy.safePayTitle}
-            </strong>
-            <p className="small muted" style={{ margin: "4px 0 0" }}>
-              {shieldCopy.safePayRule}
-            </p>
+            <h3 style={{ margin: 0 }}>Review quote &amp; authorize</h3>
+            <div>
+              <label htmlFor="shield-lang" className="skip">
+                Safe-Pay Shield language
+              </label>
+              <select
+                id="shield-lang"
+                aria-label="Safe-Pay Shield language"
+                value={locale}
+                onChange={(e) => setLocale(e.target.value as Locale)}
+                style={{
+                  minHeight: 40,
+                  border: "1px solid var(--color-border)",
+                  borderRadius: 10,
+                  padding: "6px 10px",
+                  fontSize: 13,
+                  background: "var(--color-surface)",
+                }}
+              >
+                {(Object.keys(LOCALES) as Locale[]).map((code) => (
+                  <option key={code} value={code}>
+                    {LOCALES[code].localeName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="alert-box alert-shield" style={{ marginBottom: 16 }}>
+            <ShieldCheck size={18} color="#0f766e" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <div>
+              <strong style={{ color: "var(--color-primary)" }}>{shieldCopy.safePayTitle}</strong>
+              <p className="small muted" style={{ margin: "4px 0 0" }}>
+                {shieldCopy.safePayRule}
+              </p>
+            </div>
           </div>
 
           <div className="row">
@@ -319,37 +375,41 @@ export function PayPage() {
           </div>
           <div className="row">
             <span>Requested amount</span>
-            <span>{etb(request.amountEtb)}</span>
+            <span className="num">{etb(request.amountEtb)}</span>
           </div>
           <div className="row">
             <span>Illustrative service fee</span>
-            <span>{etb(Number(request.quote.feeAmount.value) / 100)}</span>
+            <span className="num">{etb(Number(request.quote.feeAmount.value) / 100)}</span>
           </div>
-          <div className="row">
+          <div className="row" style={{ borderBottom: 0 }}>
             <span>Total amount</span>
-            <strong>{etb(Number(request.quote.debitAmount.value) / 100)}</strong>
+            <strong className="num" style={{ fontSize: 18 }}>
+              {etb(Number(request.quote.debitAmount.value) / 100)}
+            </strong>
           </div>
           <p className="small muted">
             Fee is a configurable demo value, not an actual CBE or Telebirr tariff. Authorization is
             simulated — UniPay never asks for a bank PIN, password, or OTP.
           </p>
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="actions">
             <button
+              type="button"
               className="btn btn-primary"
               disabled={busy}
               onClick={() => void authorize(true)}
             >
-              {shieldCopy.approveLabel}
+              {busy ? "Authorizing…" : shieldCopy.approveLabel}
             </button>
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() => setStep("source")}
-            >
+            <button type="button" className="btn" disabled={busy} onClick={() => setStep("source")}>
               Change provider
             </button>
             <button
+              type="button"
               className="btn btn-danger"
               disabled={busy}
               onClick={() => void authorize(false)}
@@ -361,10 +421,10 @@ export function PayPage() {
       )}
 
       {step === "processing" && (
-        <div className="card center">
-          <div className="spinner" aria-hidden />
+        <div className="card center" role="status" aria-live="polite">
+          <div className="spinner" aria-hidden="true" />
           <h3>Processing your demo payment…</h3>
-          <p className="muted">
+          <p className="muted" style={{ maxWidth: "44ch" }}>
             Waiting for the simulated provider adapter to confirm settlement. Success is never
             shown before confirmation.
           </p>
@@ -372,15 +432,20 @@ export function PayPage() {
       )}
 
       {step === "result" && (
-        <div className="card">
-          <div className="center" style={{ padding: "12px 0 18px" }}>
+        <div className="card card-accent" role="status" aria-live="polite">
+          <div className="center" style={{ padding: "8px 0 18px" }}>
             <StatusBadge status={request.status} />
-            <h2>
+            <h2 style={{ marginBottom: 4 }}>
               {request.status === "SUCCEEDED" && "Demo payment succeeded"}
               {request.status === "FAILED" && "Demo payment failed"}
               {request.status === "CANCELLED" && "Payment cancelled"}
             </h2>
-            {request.failReason && <p className="error">{request.failReason}</p>}
+            {request.failReason && (
+              <div className="alert-box alert-error" role="alert">
+                <ShieldAlert size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>{request.failReason}</span>
+              </div>
+            )}
           </div>
 
           <div className="row">
@@ -393,7 +458,7 @@ export function PayPage() {
           </div>
           <div className="row">
             <span>Amount</span>
-            <strong>{etb(request.amountEtb)}</strong>
+            <strong className="num">{etb(request.amountEtb)}</strong>
           </div>
           <div className="row">
             <span>Source provider</span>
@@ -407,7 +472,7 @@ export function PayPage() {
             <span>Date and time</span>
             <span>{when(request.processedAt ?? request.updatedAt)}</span>
           </div>
-          <div className="row">
+          <div className="row" style={{ borderBottom: 0 }}>
             <span>Status</span>
             <StatusBadge status={request.status} />
           </div>
@@ -417,9 +482,10 @@ export function PayPage() {
           </p>
 
           {duplicateTestMsg && (
-            <p className="oktext small" style={{ marginTop: 8 }}>
-              {duplicateTestMsg}
-            </p>
+            <div className="alert-box alert-shield" role="status" style={{ marginTop: 8 }}>
+              <ShieldCheck size={16} color="#0f766e" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>{duplicateTestMsg}</span>
+            </div>
           )}
 
           <div className="actions">
@@ -432,11 +498,11 @@ export function PayPage() {
             <Link className="btn" to="/customer/history">
               Transaction history
             </Link>
-            <button className="btn" type="button" onClick={() => navigate("/merchant")}>
+            <button type="button" className="btn" onClick={() => navigate("/merchant")}>
               Merchant dashboard
             </button>
             {request.status === "SUCCEEDED" && (
-              <button className="btn" type="button" onClick={() => void testDuplicate()}>
+              <button type="button" className="btn" onClick={() => void testDuplicate()}>
                 Test duplicate protection
               </button>
             )}

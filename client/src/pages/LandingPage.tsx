@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, QrCode, ShieldCheck, Sliders, Store, Wallet } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, QrCode, ShieldCheck, Sliders, Store, Wallet } from "lucide-react";
 
 export function LandingPage() {
   return (
@@ -13,28 +13,62 @@ export function LandingPage() {
             financial service providers — without UniPay ever holding a PIN or moving real money in
             this prototype.
           </p>
+          <div className="trust-strip" aria-label="Prototype safeguards">
+            <span className="trust-pill">
+              <Lock size={14} color="#0f766e" aria-hidden="true" />
+              Zero PIN or OTP collection
+            </span>
+            <span className="trust-pill">
+              <ShieldCheck size={14} color="#0f766e" aria-hidden="true" />
+              Simulated Provider Sandbox
+            </span>
+            <span className="trust-pill">
+              <CheckCircle2 size={14} color="#0f766e" aria-hidden="true" />
+              Explicit Customer Consent
+            </span>
+          </div>
           <div className="actions">
             <Link className="btn btn-primary" to="/demo">
-              Explore Demo <ArrowRight size={16} />
+              Explore Demo <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <Link className="btn btn-navy" to="/merchant">
-              Merchant Dashboard
+              <Store size={16} aria-hidden="true" /> Merchant Dashboard
             </Link>
           </div>
         </div>
-        <div className="card">
+
+        <aside className="card card-accent" aria-label="Primary demonstration summary">
           <div className="kicker">Primary demonstration</div>
-          <h3>150 ETB cafeteria lunch</h3>
-          <p className="muted">
-            Abebe Kebede (demo customer, simulated CBE source) pays Jimma University Cafeteria (demo
-            merchant, Telebirr-connected destination identity). The transfer is processed by a local
-            simulated provider adapter — not live CBE or Telebirr rails.
+          <h3>150.00 ETB Cafeteria Lunch</h3>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            Simulated interoperability path between a student funding source and a merchant
+            payment identity.
           </p>
-          <p className="mono small">$unipay.demo/ju-cafeteria</p>
-        </div>
+          <div className="row">
+            <span>Customer source</span>
+            <strong>Abebe Kebede · CBE (Simulated)</strong>
+          </div>
+          <div className="row">
+            <span>Merchant destination</span>
+            <strong>JU Cafeteria · Telebirr (Simulated)</strong>
+          </div>
+          <div className="row">
+            <span>Payment Pointer</span>
+            <span className="mono small">$unipay.demo/ju-cafeteria</span>
+          </div>
+          <div className="row" style={{ borderBottom: 0 }}>
+            <span>Sample amount</span>
+            <strong className="num">150.00 ETB</strong>
+          </div>
+          <div className="actions" style={{ marginTop: 14 }}>
+            <Link className="btn btn-primary" style={{ width: "100%" }} to="/pay/pr_sample_lunch150">
+              Try 150 ETB sample flow <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+        </aside>
       </section>
 
-      <section className="grid grid-2" style={{ marginTop: 36 }}>
+      <section className="grid grid-2" style={{ marginTop: 32 }}>
         <article className="card">
           <h2>The campus friction</h2>
           <p className="muted">
@@ -47,7 +81,7 @@ export function LandingPage() {
         </article>
         <article className="card">
           <h2>The proposed layer</h2>
-          <ul className="muted">
+          <ul className="muted" style={{ paddingLeft: 20, margin: "8px 0 0" }}>
             <li>Reusable merchant payment identity (Payment Pointer).</li>
             <li>QR code and payment-link requests for exact ETB amounts.</li>
             <li>Supported payment-source selection before authorization.</li>
@@ -69,8 +103,10 @@ export function LandingPage() {
           ].map(([n, t, d]) => (
             <div className="step" key={n}>
               <b>{n}</b>
-              <strong>{t}</strong>
-              <p className="small muted">{d}</p>
+              <div style={{ fontWeight: 700, color: "var(--color-navy)" }}>{t}</div>
+              <p className="small muted" style={{ margin: "6px 0 0" }}>
+                {d}
+              </p>
             </div>
           ))}
         </div>
@@ -85,8 +121,8 @@ export function LandingPage() {
         </p>
         <div className="grid grid-3">
           <article className="card">
-            <Wallet size={20} color="#0f766e" />
-            <h3>Open Payments &amp; Payment Pointers</h3>
+            <Wallet size={20} color="#0f766e" aria-hidden="true" />
+            <h3 style={{ marginTop: 10 }}>Open Payments &amp; Payment Pointers</h3>
             <p className="small muted">
               <strong>Open Payments</strong> defines a standard RESTful flow for third-party payment
               initiation. <strong>Payment Pointers</strong> (e.g.{" "}
@@ -95,8 +131,8 @@ export function LandingPage() {
             </p>
           </article>
           <article className="card">
-            <QrCode size={20} color="#0f766e" />
-            <h3>Incoming, Quote &amp; Outgoing</h3>
+            <QrCode size={20} color="#0f766e" aria-hidden="true" />
+            <h3 style={{ marginTop: 10 }}>Incoming, Quote &amp; Outgoing</h3>
             <p className="small muted">
               <strong>Incoming Payments</strong> represent the merchant&apos;s request,{" "}
               <strong>Quotes</strong> disclose send/receive amounts and demo fees, and{" "}
@@ -104,8 +140,8 @@ export function LandingPage() {
             </p>
           </article>
           <article className="card">
-            <ShieldCheck size={20} color="#0f766e" />
-            <h3>Interledger Protocol &amp; Rafiki</h3>
+            <ShieldCheck size={20} color="#0f766e" aria-hidden="true" />
+            <h3 style={{ marginTop: 10 }}>Interledger Protocol &amp; Rafiki</h3>
             <p className="small muted">
               <strong>Interledger (ILP)</strong> routes value across independent ledgers, while{" "}
               <strong>Rafiki</strong> is open-source server software implementing Open Payments and
@@ -118,10 +154,10 @@ export function LandingPage() {
 
       <div className="actions" style={{ marginTop: 28 }}>
         <Link className="btn" to="/customer">
-          <Store size={16} /> Customer dashboard
+          <Store size={16} aria-hidden="true" /> Customer dashboard
         </Link>
         <Link className="btn" to="/simulator">
-          <Sliders size={16} /> Provider simulator
+          <Sliders size={16} aria-hidden="true" /> Provider simulator
         </Link>
         <Link className="btn" to="/architecture">
           Architecture notes

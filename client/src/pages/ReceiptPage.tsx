@@ -18,12 +18,30 @@ export function ReceiptPage() {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Not found"));
   }, [id]);
 
-  if (error) return <div className="page error">{error}</div>;
-  if (!request) return <div className="page">Loading receipt…</div>;
+  if (error) {
+    return (
+      <div className="page card">
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <Link className="btn" to="/customer/history">
+          Back to history
+        </Link>
+      </div>
+    );
+  }
+  if (!request) {
+    return (
+      <div className="page center" role="status" aria-live="polite">
+        <div className="spinner" aria-hidden="true" />
+        <p className="muted">Loading receipt…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
-      <div className="card" style={{ maxWidth: 600, margin: "0 auto" }}>
+      <div className="card card-accent" style={{ maxWidth: 620, margin: "0 auto" }}>
         <div className="kicker">Demo receipt</div>
         <h1>Payment {request.status.toLowerCase()}</h1>
         <StatusBadge status={request.status} />
@@ -52,17 +70,17 @@ export function ReceiptPage() {
         </div>
         <div className="row">
           <span>Requested amount</span>
-          <span>{etb(request.amountEtb)}</span>
+          <span className="num">{etb(request.amountEtb)}</span>
         </div>
         {request.quote && (
           <>
             <div className="row">
               <span>Illustrative fee</span>
-              <span>{etb(Number(request.quote.feeAmount.value) / 100)}</span>
+              <span className="num">{etb(Number(request.quote.feeAmount.value) / 100)}</span>
             </div>
             <div className="row">
               <span>Total debit</span>
-              <strong>{etb(Number(request.quote.debitAmount.value) / 100)}</strong>
+              <strong className="num">{etb(Number(request.quote.debitAmount.value) / 100)}</strong>
             </div>
           </>
         )}
@@ -85,7 +103,7 @@ export function ReceiptPage() {
           </div>
         )}
         {request.outgoingPayment && (
-          <div className="row">
+          <div className="row" style={{ borderBottom: 0 }}>
             <span>Simulated outgoing payment</span>
             <span className="mono small">{request.outgoingPayment.id}</span>
           </div>
@@ -97,7 +115,7 @@ export function ReceiptPage() {
 
         <div className="actions">
           <button className="btn" type="button" onClick={() => window.print()}>
-            <Printer size={15} /> Print receipt
+            <Printer size={15} aria-hidden="true" /> Print receipt
           </button>
           <Link className="btn btn-primary" to="/customer">
             Customer dashboard

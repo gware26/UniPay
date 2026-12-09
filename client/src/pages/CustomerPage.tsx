@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { QrCode, History, Play } from "lucide-react";
+import { ArrowRight, History, Play, QrCode } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, extractRequestId, when } from "../format";
@@ -34,13 +34,20 @@ export function CustomerPage() {
     navigate(`/pay/${id}`);
   };
 
-  if (!data) return <div className="page">Loading…</div>;
+  if (!data) {
+    return (
+      <div className="page center" role="status" aria-live="polite">
+        <div className="spinner" aria-hidden="true" />
+        <p className="muted">Loading customer workspace…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
       <div className="kicker">Customer workspace</div>
       <h1>Welcome, {data.customer.name}</h1>
-      <p className="muted">
+      <p className="muted" style={{ margin: 0 }}>
         Demo account identity: <span className="mono">{data.customer.paymentPointer}</span> ·{" "}
         {data.customer.campus}
       </p>
@@ -51,20 +58,20 @@ export function CustomerPage() {
 
       <div className="actions">
         <Link className="btn btn-primary" to="/customer/scan">
-          <QrCode size={16} /> Scan QR
+          <QrCode size={16} aria-hidden="true" /> Scan QR
         </Link>
         {data.sampleRequestId && (
           <Link className="btn btn-navy" to={`/pay/${data.sampleRequestId}`}>
-            <Play size={16} /> Open 150 ETB sample request
+            <Play size={16} aria-hidden="true" /> Open 150 ETB sample request
           </Link>
         )}
         <Link className="btn" to="/customer/history">
-          <History size={16} /> Transaction history
+          <History size={16} aria-hidden="true" /> Transaction history
         </Link>
       </div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
-        <form className="card" onSubmit={openRequest}>
+        <form className="card card-accent" onSubmit={openRequest} noValidate>
           <h3>Enter payment link or reference</h3>
           <div className="field">
             <label htmlFor="manual">Payment link or request ID</label>
@@ -75,22 +82,29 @@ export function CustomerPage() {
               placeholder="http://localhost:5173/pay/pr_… or pr_sample_lunch150"
             />
           </div>
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <button className="btn btn-navy" type="submit">
-            Open payment request
+            Open payment request <ArrowRight size={15} aria-hidden="true" />
           </button>
         </form>
+
         <section className="card">
           <h3>Available demo payment providers</h3>
           {providers.map((p) => (
-            <div key={p.id} style={{ marginBottom: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+            <div key={p.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--color-border-subtle)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <strong>
                   {p.shortName} — {p.name}
                 </strong>
                 <span className="badge muted">Simulated</span>
               </div>
-              <div className="small muted">{p.description}</div>
+              <div className="small muted" style={{ marginTop: 4 }}>
+                {p.description}
+              </div>
             </div>
           ))}
         </section>
@@ -99,41 +113,45 @@ export function CustomerPage() {
       <section className="card" style={{ marginTop: 20 }}>
         <h3>Recent transactions</h3>
         {txs.length === 0 ? (
-          <p className="muted">No demo transactions yet. Scan a QR or open the sample request above.</p>
+          <p className="muted">
+            No demo transactions yet. Scan a QR code or open the 150 ETB sample request above.
+          </p>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>Merchant</th>
-                <th>Route</th>
-                <th>Total debit</th>
-                <th>Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {txs.slice(0, 6).map((t) => (
-                <tr key={t.id}>
-                  <td>{when(t.createdAt)}</td>
-                  <td>
-                    <div>{t.merchantName}</div>
-                    <div className="small muted">{t.description}</div>
-                  </td>
-                  <td className="small">
-                    {t.sourceProviderName} → {t.destinationProviderName}
-                  </td>
-                  <td>{etb(t.debitAmountEtb)}</td>
-                  <td>
-                    <StatusBadge status={t.status} />
-                  </td>
-                  <td>
-                    <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Merchant</th>
+                  <th>Route</th>
+                  <th>Total debit</th>
+                  <th>Status</th>
+                  <th>Receipt</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {txs.slice(0, 6).map((t) => (
+                  <tr key={t.id}>
+                    <td>{when(t.createdAt)}</td>
+                    <td>
+                      <div>{t.merchantName}</div>
+                      <div className="small muted">{t.description}</div>
+                    </td>
+                    <td className="small">
+                      {t.sourceProviderName} → {t.destinationProviderName}
+                    </td>
+                    <td className="num">{etb(t.debitAmountEtb)}</td>
+                    <td>
+                      <StatusBadge status={t.status} />
+                    </td>
+                    <td>
+                      <Link to={`/receipt/${t.paymentRequestId}`}>View receipt</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

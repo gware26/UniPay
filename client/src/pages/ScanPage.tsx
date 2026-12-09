@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
+import { ArrowRight } from "lucide-react";
 import { extractRequestId } from "../format";
 
 export function ScanPage() {
@@ -83,7 +84,11 @@ export function ScanPage() {
         <div className="card">
           <h3>Camera or QR image</h3>
           <div id="qr-reader" />
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="field" style={{ marginTop: 16 }}>
             <label htmlFor="qrfile">Upload QR image</label>
             <input
@@ -94,7 +99,7 @@ export function ScanPage() {
             />
           </div>
         </div>
-        <form className="card" onSubmit={onManual}>
+        <form className="card card-accent" onSubmit={onManual} noValidate>
           <h3>Or enter payment link / reference manually</h3>
           <p className="small muted">
             Paste the payment URL copied from the merchant dashboard or enter a request identifier
@@ -106,13 +111,17 @@ export function ScanPage() {
               id="scan-manual"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="http://localhost:5173/pay/pr_… or pr_…"
+              placeholder="https://unipay-ethiopia.vercel.app/pay/pr_… or pr_…"
             />
           </div>
-          {manualError && <p className="error">{manualError}</p>}
+          {manualError && (
+            <p className="error" role="alert">
+              {manualError}
+            </p>
+          )}
           <div className="actions">
             <button className="btn btn-primary" type="submit">
-              Resolve payment request
+              Resolve payment request <ArrowRight size={15} aria-hidden="true" />
             </button>
             <Link className="btn" to="/customer">
               Back to customer

@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { RotateCcw, ShieldAlert } from "lucide-react";
 import { useDemo } from "../DemoContext";
 
 export function Layout() {
@@ -11,8 +12,9 @@ export function Layout() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <div className="banner">
+      <div className="banner" role="region" aria-label="Simulation disclaimer and judge controls">
         <span>
+          <ShieldAlert size={14} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6 }} />
           <strong>DEMO / SIMULATED.</strong> No real money is transferred. CBE and Telebirr are
           illustrative examples, not live integrations.
         </span>
@@ -20,6 +22,7 @@ export function Layout() {
           <span>Judge scenario:</span>
           <button
             type="button"
+            aria-pressed={outcome === "success"}
             className={`chip ${outcome === "success" ? "on" : ""}`}
             onClick={() => void setOutcome("success")}
           >
@@ -27,23 +30,27 @@ export function Layout() {
           </button>
           <button
             type="button"
+            aria-pressed={outcome === "failure"}
             className={`chip ${outcome === "failure" ? "on" : ""}`}
             onClick={() => void setOutcome("failure")}
           >
             Simulate failure
           </button>
-          <span className="chip" style={{ cursor: "default" }}>
+          <span className="chip num" style={{ cursor: "default" }}>
             Fee: {fee.toFixed(2)} ETB
           </span>
           <button type="button" className="chip" onClick={() => void reset()}>
+            <RotateCcw size={13} aria-hidden="true" />
             Reset demo data
           </button>
         </div>
       </div>
       <header className="nav">
         <NavLink to="/" className="brand">
-          <span className="brand-mark">U</span>
-          UniPay Ethiopia
+          <span className="brand-mark" aria-hidden="true">
+            U
+          </span>
+          <span>UniPay Ethiopia</span>
         </NavLink>
         <nav className="nav-links" aria-label="Primary">
           <NavLink to="/" end>
@@ -56,7 +63,7 @@ export function Layout() {
           <NavLink to="/architecture">Architecture</NavLink>
         </nav>
       </header>
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
       <footer className="footer">

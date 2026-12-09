@@ -60,7 +60,14 @@ export function SimulatorPage() {
     }
   };
 
-  if (!data) return <div className="page center">Loading simulator…</div>;
+  if (!data) {
+    return (
+      <div className="page center" role="status" aria-live="polite">
+        <div className="spinner" aria-hidden="true" />
+        <p className="muted">Loading simulator…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
@@ -72,16 +79,17 @@ export function SimulatorPage() {
       </p>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
-        <form className="card" onSubmit={applySettings}>
+        <form className="card card-accent" onSubmit={applySettings} noValidate>
           <h3>
-            <Settings2 size={18} style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            <Settings2 size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
             Demo parameters
           </h3>
           <div className="field">
-            <label htmlFor="sim-outcome">Default provider outcome</label>
-            <div className="actions" style={{ marginTop: 4 }}>
+            <label>Default provider outcome</label>
+            <div className="actions" style={{ marginTop: 4 }} role="group" aria-label="Default provider outcome">
               <button
                 type="button"
+                aria-pressed={data.demoConfig.defaultOutcome === "success"}
                 className={`btn ${data.demoConfig.defaultOutcome === "success" ? "btn-primary" : ""}`}
                 onClick={() => void setConfig({ defaultOutcome: "success" })}
               >
@@ -89,6 +97,7 @@ export function SimulatorPage() {
               </button>
               <button
                 type="button"
+                aria-pressed={data.demoConfig.defaultOutcome === "failure"}
                 className={`btn ${data.demoConfig.defaultOutcome === "failure" ? "btn-danger" : ""}`}
                 onClick={() => void setConfig({ defaultOutcome: "failure" })}
               >
@@ -141,8 +150,16 @@ export function SimulatorPage() {
             </select>
           </div>
 
-          {error && <p className="error">{error}</p>}
-          {savedMsg && <p className="oktext small">{savedMsg}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {savedMsg && (
+            <p className="oktext small" role="status" aria-live="polite">
+              {savedMsg}
+            </p>
+          )}
 
           <div className="actions">
             <button className="btn btn-primary" type="submit">
@@ -158,7 +175,7 @@ export function SimulatorPage() {
                 });
               }}
             >
-              <RefreshCw size={15} /> Reset demo data
+              <RefreshCw size={15} aria-hidden="true" /> Reset demo data
             </button>
           </div>
         </form>
@@ -174,13 +191,13 @@ export function SimulatorPage() {
               <div
                 key={p.id}
                 style={{
-                  border: "1px solid var(--line)",
+                  border: "1px solid var(--color-border-subtle)",
                   borderRadius: 12,
                   padding: 12,
-                  background: "#f8fafc",
+                  background: "var(--color-background)",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                   <strong>
                     {p.name} ({p.shortName})
                   </strong>
@@ -208,7 +225,7 @@ export function SimulatorPage() {
 
       <section className="card" style={{ marginTop: 20 }}>
         <h3>
-          <ShieldAlert size={18} style={{ verticalAlign: "-3px", marginRight: 6 }} />
+          <ShieldAlert size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
           Judge test scenarios
         </h3>
         <div className="grid grid-2" style={{ marginTop: 10 }}>
@@ -245,32 +262,34 @@ export function SimulatorPage() {
 
       <section className="card" style={{ marginTop: 20 }}>
         <h3>
-          <Terminal size={18} style={{ verticalAlign: "-3px", marginRight: 6 }} />
+          <Terminal size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
           Simulated Open Payments / webhook event log
         </h3>
         {events.length === 0 ? (
           <p className="muted">No events recorded yet.</p>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>Event type</th>
-                <th>Request</th>
-                <th>Summary</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map((evt) => (
-                <tr key={evt.id}>
-                  <td>{when(evt.createdAt)}</td>
-                  <td className="mono small">{evt.type}</td>
-                  <td className="mono small">{evt.paymentRequestId}</td>
-                  <td>{evt.summary}</td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Event type</th>
+                  <th>Request</th>
+                  <th>Summary</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {events.map((evt) => (
+                  <tr key={evt.id}>
+                    <td>{when(evt.createdAt)}</td>
+                    <td className="mono small">{evt.type}</td>
+                    <td className="mono small">{evt.paymentRequestId}</td>
+                    <td>{evt.summary}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

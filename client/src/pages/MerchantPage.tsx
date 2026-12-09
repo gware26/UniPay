@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
+import { Check, Copy, ExternalLink, PlusCircle, QrCode } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
@@ -60,6 +61,10 @@ export function MerchantPage() {
 
   const successfulTxs = useMemo(() => txs.filter((t) => t.status === "SUCCEEDED"), [txs]);
   const failedOrCancelledTxs = useMemo(() => txs.filter((t) => t.status !== "SUCCEEDED"), [txs]);
+  const settledVolume = useMemo(
+    () => successfulTxs.reduce((sum, t) => sum + t.receiveAmountEtb, 0),
+    [successfulTxs],
+  );
 
   const onCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -98,13 +103,28 @@ export function MerchantPage() {
     <div className="page">
       <div className="kicker">Merchant workspace</div>
       <h1>{merchant?.name ?? "Merchant"}</h1>
-      <p className="muted">
-        Demo payment identity: <span className="mono">{merchant?.paymentPointer}</span>
+      <p className="muted" style={{ margin: 0 }}>
+        Demo payment identity: <span className="mono">{merchant?.paymentPointer}</span> ·{" "}
+        {merchant?.location}
       </p>
-      <p className="small muted">{merchant?.location}</p>
+
+      <div className="kpi-grid" aria-label="Merchant summary">
+        <div className="kpi">
+          <div className="kpi-label">Pending requests</div>
+          <div className="kpi-value">{pendingRequests.length}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Simulated paid count</div>
+          <div className="kpi-value">{successfulTxs.length}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Simulated settled volume</div>
+          <div className="kpi-value">{etb(settledVolume)}</div>
+        </div>
+      </div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
-        <form className="card" onSubmit={onCreate}>
+        <form className="card card-accent" onSubmit={onCreate} noValidate>
           <h3>Create payment request</h3>
           <div className="field">
             <label htmlFor="merchant">Merchant</label>
@@ -147,138 +167,164 @@ export function MerchantPage() {
           </div>
           <div className="field">
             <label htmlFor="ref">Optional reference</label>
-            <input id="ref" value={reference} onChange={(e) => setReference(e.target.value)} />
+            <input
+              id="ref"
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              placeholder="e.g. COUNTER-01"
+            />
           </div>
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <button className="btn btn-primary" type="submit">
-            Create request
+            <PlusCircle size={16} aria-hidden="true" /> Create request
           </button>
         </form>
 
         <div className="card">
           {activeRequest ? (
             <>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <h3 style={{ margin: 0 }}>Payment request QR</h3>
                 <StatusBadge status={activeRequest.status} />
               </div>
               <p style={{ marginTop: 8 }}>
-                {activeRequest.description} · <strong>{etb(activeRequest.amountEtb)}</strong>
+                {activeRequest.description} ·{" "}
+                <strong className="num">{etb(activeRequest.amountEtb)}</strong>
               </p>
               <div className="qr-box" aria-label="Payment request QR code">
-                <QRCodeSVG value={activeRequest.paymentLink} size={188} />
+                <QRCodeSVG value={activeRequest.paymentLink} size={184} />
               </div>
               <p className="small muted" style={{ marginTop: 12 }}>
                 QR identifies this payment request. It is not a payment network. Status updates only
                 after simulated provider confirmation.
               </p>
-              <p className="mono small" style={{ wordBreak: "break-all" }}>
-                {activeRequest.paymentLink}
-              </p>
+              <p className="mono small">{activeRequest.paymentLink}</p>
               <div className="actions">
                 <button className="btn" type="button" onClick={() => void copyLink()}>
-                  {copied ? "Copied!" : "Copy payment link"}
+                  {copied ? (
+                    <>
+                      <Check size={15} aria-hidden="true" /> Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={15} aria-hidden="true" /> Copy payment link
+                    </>
+                  )}
                 </button>
                 <Link className="btn btn-navy" to={`/pay/${activeRequest.id}`}>
-                  Open as customer
+                  <ExternalLink size={15} aria-hidden="true" /> Open as customer
                 </Link>
               </div>
+              {copied && (
+                <span className="skip" role="status" aria-live="polite">
+                  Payment link copied to clipboard.
+                </span>
+              )}
             </>
           ) : (
-            <>
+            <div className="center">
+              <QrCode size={28} color="#475569" aria-hidden="true" />
               <h3>No request selected</h3>
-              <p className="muted">
-                Create a payment request to generate a QR and a copyable payment link.
+              <p className="muted small">
+                Create a payment request to generate a QR code and a copyable payment link.
               </p>
-            </>
+            </div>
           )}
         </div>
       </div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
         <section className="card">
-          <h3>Pending &amp; recent payment requests ({pendingRequests.length} pending)</h3>
+          <h3>Payment requests ({pendingRequests.length} pending)</h3>
           {requests.length === 0 ? (
-            <p className="muted">No requests yet.</p>
+            <p className="muted">No requests yet. Create one using the form above.</p>
           ) : (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Request</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <div>{r.description}</div>
-                      <div className="mono small">{r.id}</div>
-                    </td>
-                    <td>{etb(r.amountEtb)}</td>
-                    <td>
-                      <StatusBadge status={r.status} />
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="chip"
-                        style={{ color: "var(--navy)", borderColor: "var(--line)" }}
-                        onClick={() => {
-                          setSelectedId(r.id);
-                          setCopied(false);
-                        }}
-                      >
-                        Show QR
-                      </button>
-                    </td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Request</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {requests.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <div>{r.description}</div>
+                        <div className="mono small muted">{r.id}</div>
+                      </td>
+                      <td className="num">{etb(r.amountEtb)}</td>
+                      <td>
+                        <StatusBadge status={r.status} />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="chip chip-light"
+                          onClick={() => {
+                            setSelectedId(r.id);
+                            setCopied(false);
+                          }}
+                        >
+                          Show QR
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 
         <section className="card">
           <h3>
-            Transaction monitor ({successfulTxs.length} paid · {failedOrCancelledTxs.length} failed/cancelled)
+            Transaction monitor ({successfulTxs.length} paid · {failedOrCancelledTxs.length}{" "}
+            failed/cancelled)
           </h3>
           {txs.length === 0 ? (
             <p className="muted">
-              No transactions yet. Requests move here only after the simulated provider confirms
+              No transactions yet. Requests appear here only after the simulated provider confirms
               success, failure, or cancellation.
             </p>
           ) : (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Item &amp; route</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {txs.map((t) => (
-                  <tr key={t.id}>
-                    <td>{when(t.createdAt)}</td>
-                    <td>
-                      <div>{t.description}</div>
-                      <div className="small muted">
-                        {t.sourceProviderName} → {t.destinationProviderName} ·{" "}
-                        <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
-                      </div>
-                    </td>
-                    <td>{etb(t.receiveAmountEtb)}</td>
-                    <td>
-                      <StatusBadge status={t.status} />
-                    </td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Item &amp; route</th>
+                    <th>Amount</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {txs.map((t) => (
+                    <tr key={t.id}>
+                      <td>{when(t.createdAt)}</td>
+                      <td>
+                        <div>{t.description}</div>
+                        <div className="small muted">
+                          {t.sourceProviderName} → {t.destinationProviderName} ·{" "}
+                          <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
+                        </div>
+                      </td>
+                      <td className="num">{etb(t.receiveAmountEtb)}</td>
+                      <td>
+                        <StatusBadge status={t.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

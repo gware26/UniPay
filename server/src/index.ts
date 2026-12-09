@@ -1,0 +1,267 @@
+import "dotenv/config";
+import cors from "cors";
+import express from "express";
+import { z } from "zod";
+import { JsonStore } from "./store.js";
+import { HttpError, PaymentServices } from "./services/payments.js";
+import { SEEDED_IDS } from "./seed.js";
+
+const PORT = Number(process.env.PORT ?? 4000);
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
+const PUBLIC_APP_URL = process.env.PUBLIC_APP_URL ?? "http://localhost:5173";
+const DEMO_FEE_ETB = Number(process.env.DEMO_FEE_ETB ?? 2);
+const DEMO_PROCESS_DELAY_MS = Number(process.env.DEMO_PROCESS_DELAY_MS ?? 1400);
+
+const store = new JsonStore(DEMO_FEE_ETB, DEMO_PROCESS_DELAY_MS, PUBLIC_APP_URL);
+const payments = new PaymentServices(store, PUBLIC_APP_URL);
+
+const app = express();
+app.use(cors({ origin: CLIENT_ORIGIN }));
+app.use(express.json({ limit: "64kb" }));
+
+app.get("/api/health", (_req, res) => {
+  res.json({
+    ok: true,
+    service: "unipay-ethiopia",
+    mode: "simulated",
+    adapter: payments.adapterInfo,
+    time: new Date().toISOString(),
+  });
+});
+
+app.get("/api/demo", (_req, res) => {
+  const merchant = payments.merchant(SEEDED_IDS.cafeteria);
+  const customer = payments.customer(SEEDED_IDS.customer);
+  const sampleRequest =
+    store.data.paymentRequests.find((r) => r.id === SEEDED_IDS.sampleRequest) ??
+    store.data.paymentRequests[0] ??
+    null;
+  res.json({
+    merchant,
+    customer,
+    providers: payments.providers(),
+    demoConfig: store.data.demoConfig,
+    adapter: payments.adapterInfo,
+    sampleRequestId: sampleRequest?.id ?? null,
+    disclaimer:
+      "UniPay Hackathon Demo: Transactions are simulated. No real money is transferred. CBE and Telebirr are illustrative provider examples, not live integrations.",
+  });
+});
+
+app.post("/api/demo/reset", (_req, res) => {
+  const data = payments.reset();
+  res.json({ ok: true, demoConfig: data.demoConfig });
+});
+
+app.patch("/api/demo/config", (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        defaultOutcome: z.enum(["success", "failure"]).optional(),
+        feeEtb: z.number().min(0).max(500).optional(),
+        processDelayMs: z.number().min(0).max(5000).optional(),
+      })
+      .parse(req.body);
+    res.json(payments.setDemoConfig(body));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/events", (_req, res) => {
+  res.json(payments.events());
+});
+
+app.get("/api/providers", (_req, res) => {
+  res.json(payments.providers());
+});
+
+app.get("/api/merchants", (_req, res) => {
+  res.json(payments.merchants());
+});
+
+app.post("/api/merchants", (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        name: z.string().min(2).max(80),
+        location: z.string().min(2).max(120),
+        paymentPointer: z.string().max(100).optional(),
+        destinationProviderId: z.string().min(1),
+      })
+      .parse(req.body);
+    res.status(201).json(payments.createMerchant(body));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/merchants/:id", (req, res, next) => {
+  try {
+    res.json(payments.merchant(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/merchants/:id/transactions", (req, res, next) => {
+  try {
+    res.json(payments.merchantTransactions(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/merchants/:id/payment-requests", (req, res, next) => {
+  try {
+    res.json(payments.merchantRequests(req.params.id).map((r) => payments.hydrate(r)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/customers/:id", (req, res, next) => {
+  try {
+    res.json(payments.customer(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/customers/:id/transactions", (req, res, next) => {
+  try {
+    res.json(payments.customerTransactions(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/payment-requests", (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        merchantId: z.string().min(1),
+        amountEtb: z.number().positive(),
+        description: z.string().min(1).max(120),
+        merchantReference: z.string().max(40).optional(),
+      })
+      .parse(req.body);
+    const created = payments.createPaymentRequest(body);
+    res.status(201).json(payments.hydrate(created));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/payment-requests/:id", (req, res, next) => {
+  try {
+    res.json(payments.hydrate(payments.paymentRequest(req.params.id)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
+  try {
+    const body = z.object({ customerId: z.string().min(1) }).parse(req.body);
+    const resolved = payments.resolve(req.params.id, body.customerId);
+    res.json(payments.hydrate(resolved));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/payment-requests/:id/quote", (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        customerId: z.string().min(1),
+        sourceProviderId: z.string().min(1),
+      })
+      .parse(req.body);
+    payments.quote(req.params.id, body.sourceProviderId, body.customerId);
+    res.json(payments.hydrate(payments.paymentRequest(req.params.id)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/payment-requests/:id/cancel", (req, res, next) => {
+  try {
+    const body = z.object({ customerId: z.string().optional() }).optional().parse(req.body);
+    res.json(payments.hydrate(payments.cancel(req.params.id, body?.customerId)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/payments/:id/authorize", async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        customerId: z.string().min(1),
+        approved: z.boolean(),
+        demoOutcome: z.enum(["success", "failure"]).optional(),
+        autoProcess: z.boolean().optional(),
+      })
+      .parse(req.body);
+
+    if (body.autoProcess === false) {
+      const authorized = payments.authorizeOnly({
+        requestId: req.params.id,
+        customerId: body.customerId,
+        approved: body.approved,
+        demoOutcome: body.demoOutcome,
+      });
+      res.json(payments.hydrate(authorized));
+      return;
+    }
+
+    const result = await payments.authorizeAndProcess({
+      requestId: req.params.id,
+      customerId: body.customerId,
+      approved: body.approved,
+      demoOutcome: body.demoOutcome,
+    });
+    res.json(payments.hydrate(result));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/payments/:id/process", async (req, res, next) => {
+  try {
+    const result = await payments.processAuthorized(req.params.id);
+    res.json(payments.hydrate(result));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/payments/:id/status", (req, res, next) => {
+  try {
+    res.json(payments.hydrate(payments.paymentRequest(req.params.id)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (err instanceof z.ZodError) {
+    res.status(400).json({ error: "Invalid request", details: err.issues[0]?.message });
+    return;
+  }
+  if (err instanceof HttpError) {
+    res.status(err.status).json({ error: err.message, details: err.details });
+    return;
+  }
+  const message = err instanceof Error ? err.message : "Unexpected error";
+  const status = (err as { status?: number }).status ?? 500;
+  res.status(status).json({
+    error: status >= 500 ? "Server error" : message,
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`UniPay demo API listening on http://localhost:${PORT}`);
+});

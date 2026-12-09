@@ -1,0 +1,148 @@
+export type PaymentState =
+  | "CREATED"
+  | "RESOLVED"
+  | "QUOTED"
+  | "AWAITING_AUTHORIZATION"
+  | "AUTHORIZED"
+  | "PROCESSING"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "CANCELLED";
+
+export interface Amount {
+  value: string;
+  assetCode: "ETB";
+  assetScale: 2;
+}
+
+export interface Provider {
+  id: string;
+  name: string;
+  shortName: string;
+  kind: "bank" | "mobile_money" | "test_wallet";
+  simulated: true;
+  description: string;
+}
+
+export interface Merchant {
+  id: string;
+  name: string;
+  location: string;
+  paymentPointer: string;
+  destinationProviderId: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  campus: string;
+  paymentPointer: string;
+  defaultProviderId: string;
+}
+
+export interface QuoteResource {
+  id: string;
+  paymentRequestId: string;
+  sourceProviderId: string;
+  receiveAmount: Amount;
+  debitAmount: Amount;
+  feeAmount: Amount;
+  createdAt: string;
+  simulated: true;
+}
+
+export interface ProviderTrace {
+  adapter: string;
+  sourceRail: string;
+  destinationRail: string;
+  routingLayer: string;
+  note: string;
+}
+
+export interface PaymentRequest {
+  id: string;
+  merchantId: string;
+  amountEtb: number;
+  currency: "ETB";
+  description: string;
+  merchantReference: string;
+  status: PaymentState;
+  incomingPayment: {
+    id: string;
+    walletAddress: string;
+    incomingAmount: Amount;
+    expiresAt: string;
+    simulated: true;
+  } | null;
+  quote: QuoteResource | null;
+  outgoingPayment: {
+    id: string;
+    quoteId: string;
+    walletAddress: string;
+    receiveAmount: Amount;
+    debitAmount: Amount;
+    state: PaymentState;
+    simulated: true;
+  } | null;
+  customerId: string | null;
+  sourceProviderId: string | null;
+  failReason: string | null;
+  demoOutcome: "success" | "failure";
+  paymentLink: string;
+  settlementReference?: string | null;
+  providerTrace?: ProviderTrace | null;
+  createdAt: string;
+  updatedAt: string;
+  authorizedAt: string | null;
+  processedAt: string | null;
+  merchant: Merchant;
+  destinationProvider: Provider;
+  sourceProvider: Provider | null;
+  customer: Customer | null;
+  disclaimer: string;
+}
+
+export interface TransactionRecord {
+  id: string;
+  paymentRequestId: string;
+  merchantId: string;
+  customerId: string;
+  sourceProviderId: string;
+  destinationProviderId: string;
+  receiveAmountEtb: number;
+  debitAmountEtb: number;
+  feeEtb: number;
+  status: "SUCCEEDED" | "FAILED" | "CANCELLED";
+  createdAt: string;
+  merchantName: string;
+  description: string;
+  merchantReference: string;
+  sourceProviderName: string;
+  destinationProviderName: string;
+}
+
+export interface SimulatedEvent {
+  id: string;
+  type: string;
+  paymentRequestId: string;
+  summary: string;
+  simulated: true;
+  createdAt: string;
+}
+
+export interface DemoPayload {
+  merchant: Merchant;
+  customer: Customer;
+  providers: Provider[];
+  demoConfig: {
+    feeEtb: number;
+    processDelayMs: number;
+    defaultOutcome: "success" | "failure";
+  };
+  adapter: {
+    adapterName: string;
+    isSimulated: boolean;
+  };
+  sampleRequestId: string | null;
+  disclaimer: string;
+}

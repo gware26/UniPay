@@ -8,15 +8,33 @@ import { SEEDED_IDS } from "./seed.js";
 
 const PORT = Number(process.env.PORT ?? 4000);
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
-const PUBLIC_APP_URL = process.env.PUBLIC_APP_URL ?? "http://localhost:5173";
+const PUBLIC_APP_URL =
+  process.env.PUBLIC_APP_URL ??
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:5173");
 const DEMO_FEE_ETB = Number(process.env.DEMO_FEE_ETB ?? 2);
 const DEMO_PROCESS_DELAY_MS = Number(process.env.DEMO_PROCESS_DELAY_MS ?? 1400);
 
 const store = new JsonStore(DEMO_FEE_ETB, DEMO_PROCESS_DELAY_MS, PUBLIC_APP_URL);
 const payments = new PaymentServices(store, PUBLIC_APP_URL);
 
+function requestBaseUrl(req: express.Request): string {
+  if (process.env.PUBLIC_APP_URL && !process.env.VERCEL) {
+    return process.env.PUBLIC_APP_URL;
+  }
+  const proto = (req.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0]?.trim() || req.protocol || "https";
+  const host = (req.headers["x-forwarded-host"] as string | undefined)?.split(",")[0]?.trim() || req.get("host");
+  if (host && process.env.VERCEL) {
+    return `${proto}://${host}`;
+  }
+  return PUBLIC_APP_URL;
+}
+
 const app = express();
-app.use(cors({ origin: CLIENT_ORIGIN }));
+app.use(
+  cors({
+    origin: process.env.VERCEL ? true : CLIENT_ORIGIN,
+  }),
+);
 app.use(express.json({ limit: "64kb" }));
 
 app.get("/api/health", (_req, res) => {
@@ -114,7 +132,8 @@ app.get("/api/merchants/:id/transactions", (req, res, next) => {
 
 app.get("/api/merchants/:id/payment-requests", (req, res, next) => {
   try {
-    res.json(payments.merchantRequests(req.params.id).map((r) => payments.hydrate(r)));
+    const base = requestBaseUrl(req);
+    res.json(payments.merchantRequests(req.params.id).map((r) => payments.hydrate(r, base)));
   } catch (err) {
     next(err);
   }
@@ -146,8 +165,9 @@ app.post("/api/payment-requests", (req, res, next) => {
         merchantReference: z.string().max(40).optional(),
       })
       .parse(req.body);
-    const created = payments.createPaymentRequest(body);
-    res.status(201).json(payments.hydrate(created));
+    const base = requestBaseUrl(req);
+    const created = payments.createPaymentRequest({ ...body, publicAppUrlOverride: base });
+    res.status(201).json(payments.hydrate(created, base));
   } catch (err) {
     next(err);
   }
@@ -155,7 +175,7 @@ app.post("/api/payment-requests", (req, res, next) => {
 
 app.get("/api/payment-requests/:id", (req, res, next) => {
   try {
-    res.json(payments.hydrate(payments.paymentRequest(req.params.id)));
+    res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -165,7 +185,7 @@ app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
   try {
     const body = z.object({ customerId: z.string().min(1) }).parse(req.body);
     const resolved = payments.resolve(req.params.id, body.customerId);
-    res.json(payments.hydrate(resolved));
+    res.json(payments.hydrate(resolved, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -180,7 +200,7 @@ app.post("/api/payment-requests/:id/quote", (req, res, next) => {
       })
       .parse(req.body);
     payments.quote(req.params.id, body.sourceProviderId, body.customerId);
-    res.json(payments.hydrate(payments.paymentRequest(req.params.id)));
+    res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -189,7 +209,7 @@ app.post("/api/payment-requests/:id/quote", (req, res, next) => {
 app.post("/api/payment-requests/:id/cancel", (req, res, next) => {
   try {
     const body = z.object({ customerId: z.string().optional() }).optional().parse(req.body);
-    res.json(payments.hydrate(payments.cancel(req.params.id, body?.customerId)));
+    res.json(payments.hydrate(payments.cancel(req.params.id, body?.customerId), requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -206,6 +226,7 @@ app.post("/api/payments/:id/authorize", async (req, res, next) => {
       })
       .parse(req.body);
 
+    const base = requestBaseUrl(req);
     if (body.autoProcess === false) {
       const authorized = payments.authorizeOnly({
         requestId: req.params.id,
@@ -213,7 +234,7 @@ app.post("/api/payments/:id/authorize", async (req, res, next) => {
         approved: body.approved,
         demoOutcome: body.demoOutcome,
       });
-      res.json(payments.hydrate(authorized));
+      res.json(payments.hydrate(authorized, base));
       return;
     }
 
@@ -223,7 +244,7 @@ app.post("/api/payments/:id/authorize", async (req, res, next) => {
       approved: body.approved,
       demoOutcome: body.demoOutcome,
     });
-    res.json(payments.hydrate(result));
+    res.json(payments.hydrate(result, base));
   } catch (err) {
     next(err);
   }
@@ -232,7 +253,7 @@ app.post("/api/payments/:id/authorize", async (req, res, next) => {
 app.post("/api/payments/:id/process", async (req, res, next) => {
   try {
     const result = await payments.processAuthorized(req.params.id);
-    res.json(payments.hydrate(result));
+    res.json(payments.hydrate(result, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -240,7 +261,7 @@ app.post("/api/payments/:id/process", async (req, res, next) => {
 
 app.get("/api/payments/:id/status", (req, res, next) => {
   try {
-    res.json(payments.hydrate(payments.paymentRequest(req.params.id)));
+    res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -262,6 +283,10 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`UniPay demo API listening on http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`UniPay demo API listening on http://localhost:${PORT}`);
+  });
+}
+
+export default app;

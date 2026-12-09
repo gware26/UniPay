@@ -109,6 +109,7 @@ export class PaymentRequestService {
     amountEtb: number;
     description: string;
     merchantReference?: string;
+    publicAppUrlOverride?: string;
   }): PaymentRequest {
     const merchant = this.store.data.merchants.find((m) => m.id === input.merchantId);
     if (!merchant) throw new HttpError(404, "Merchant not found");
@@ -142,7 +143,7 @@ export class PaymentRequestService {
       sourceProviderId: null,
       failReason: null,
       demoOutcome: this.store.data.demoConfig.defaultOutcome,
-      paymentLink: `${this.publicAppUrl.replace(/\/$/, "")}/pay/${requestId}`,
+      paymentLink: `${(input.publicAppUrlOverride || this.publicAppUrl).replace(/\/$/, "")}/pay/${requestId}`,
       settlementReference: null,
       providerTrace: null,
       createdAt: now.toISOString(),
@@ -474,6 +475,7 @@ export class PaymentServices {
     amountEtb: number;
     description: string;
     merchantReference?: string;
+    publicAppUrlOverride?: string;
   }): PaymentRequest {
     return this.requestService.create(input);
   }
@@ -631,13 +633,17 @@ export class PaymentServices {
     return this.store.reset();
   }
 
-  hydrate(request: PaymentRequest) {
+  hydrate(request: PaymentRequest, publicAppUrlOverride?: string) {
     const merchant = this.merchant(request.merchantId);
     const destination = this.provider(merchant.destinationProviderId);
     const source = request.sourceProviderId ? this.provider(request.sourceProviderId) : null;
     const customer = request.customerId ? this.customer(request.customerId) : null;
+    const paymentLink = publicAppUrlOverride
+      ? `${publicAppUrlOverride.replace(/\/$/, "")}/pay/${request.id}`
+      : request.paymentLink;
     return {
       ...request,
+      paymentLink,
       merchant,
       destinationProvider: destination,
       sourceProvider: source,

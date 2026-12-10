@@ -71,6 +71,9 @@ export function QuickDemoPage() {
             reset demo data between judge runs.
           </p>
           <div className="actions">
+            <Link className="btn" to="/assisted">
+              Assisted access
+            </Link>
             <Link className="btn" to="/simulator">
               <Sliders size={15} aria-hidden="true" /> Open simulator
             </Link>

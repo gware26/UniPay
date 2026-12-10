@@ -8,6 +8,7 @@ import { PayPage } from "./pages/PayPage";
 import { ReceiptPage } from "./pages/ReceiptPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { MerchantPage } from "./pages/MerchantPage";
+import { AssistedAccessPage } from "./pages/AssistedAccessPage";
 import { SimulatorPage } from "./pages/SimulatorPage";
 import { ArchitecturePage } from "./pages/ArchitecturePage";
 
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="/customer/scan" element={<ScanPage />} />
         <Route path="/customer/history" element={<HistoryPage />} />
         <Route path="/merchant" element={<MerchantPage />} />
+        <Route path="/assisted" element={<AssistedAccessPage />} />
         <Route path="/simulator" element={<SimulatorPage />} />
         <Route path="/pay/:id" element={<PayPage />} />
         <Route path="/receipt/:id" element={<ReceiptPage />} />

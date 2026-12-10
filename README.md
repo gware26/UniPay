@@ -23,9 +23,10 @@ Primary demo scene: **Abebe Kebede** (simulated CBE source) pays **150 ETB** to 
 
 ## Main features
 
-- Public landing page, architecture overview, and two-minute quick demo
+- Public landing page, architecture & Group 4 team overview, and two-minute quick demo
 - Merchant dashboard: create request, live-updating QR card, copyable link, pending & transaction monitor
 - Customer dashboard: scan QR (camera, image upload, or manual link), 1-click seeded 150 ETB sample request, provider selection, filtered history
+- Assisted-access prototype (`/assisted`): trusted campus shop/pharmacy lookup and Safe-Pay Shield read-aloud check in English, Amharic, and Afaan Oromo with zero PIN sharing
 - Safe-Pay Shield review (with English / Amharic / Afaan Oromo preview copy), explicit consent, processing spinner, success / failure / cancel outcomes, and printable receipt
 - Duplicate-payment idempotency protection (`409 Conflict`)
 - Provider simulation environment (`/simulator`): configurable demo fee, settlement delay, success/failure toggle, simulated event log, and demo reset

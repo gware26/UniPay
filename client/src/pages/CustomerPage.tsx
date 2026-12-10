@@ -68,6 +68,9 @@ export function CustomerPage() {
         <Link className="btn" to="/customer/history">
           <History size={16} aria-hidden="true" /> Transaction history
         </Link>
+        <Link className="btn" to="/assisted">
+          Assisted access
+        </Link>
       </div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>

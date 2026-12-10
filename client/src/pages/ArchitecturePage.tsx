@@ -1,3 +1,15 @@
+const TEAM_MEMBERS = [
+  ["Gudina Ware", "Information Science", "Product coordination & solution design"],
+  ["Abdi Geremu", "Information Science", "Open Payments research & prototype integration"],
+  ["Fedu Aden", "Medicine", "Healthcare-user perspective & domain validation"],
+  ["Salahadin Abdulsam", "Economics", "Cost, incentives & sustainability analysis"],
+  ["Luul Hagos Hailu", "Public Health", "Inclusion, access & impact assessment"],
+  ["Bethlehem Tesfaye", "Medicine", "User needs & service-workflow research"],
+  ["Adenan Jemal", "B.A. GeS", "Local context & stakeholder mapping"],
+  ["Jemal Shelema", "Media & Communication", "Communication, visual story & pitch"],
+  ["Abdi Naim Abdi", "Information Science", "Testing, documentation & user experience"],
+] as const;
+
 export function ArchitecturePage() {
   return (
     <div className="page">
@@ -19,6 +31,7 @@ export function ArchitecturePage() {
               Modular backend services backed by <code>SimulatedProviderAdapter</code>
             </li>
             <li>Configurable demo fee, settlement delay, event log, receipts, and reset</li>
+            <li>Assisted-access UI prototype with Safe-Pay Shield in EN / AM / OM</li>
           </ul>
         </article>
         <article className="card card-accent">
@@ -65,23 +78,43 @@ export function ArchitecturePage() {
         </div>
       </section>
       <section className="card" style={{ marginTop: 16 }}>
-        <h3>Future integration (Interledger, Rafiki &amp; Inclusive Assisted Access)</h3>
+        <h3>Future integration (Interledger, Rafiki &amp; Live Assisted Access)</h3>
         <p className="muted" style={{ marginBottom: 0 }}>
           A production deployment would implement the backend <code>PaymentProvider</code> interface
           with authorized Open Payments / Rafiki clients, provider-hosted interactive GNAP consent,
-          and Interledger STREAM settlement across participating FSPs. It could also extend to
-          trusted campus pharmacy/shop assisted-access points with Safe-Pay Shield verification in
-          Amharic, Afaan Oromo, and English. All live connections require formal provider
+          and Interledger STREAM settlement across participating FSPs. Trusted campus pharmacy/shop
+          assisted-access points and any emergency float or USSD fallback require formal provider
           partnerships and National Bank of Ethiopia regulatory compliance.
         </p>
       </section>
       <section className="card" style={{ marginTop: 16 }}>
         <h3>Group 4 — Jimma University</h3>
-        <p className="small muted" style={{ marginBottom: 0 }}>
-          Interdisciplinary hackathon team (Information Science, Medicine, Economics, Public Health,
-          B.A. GeS, and Media &amp; Communication) exploring campus vendor payment interoperability
-          at Jimma University.
+        <p className="small muted">
+          Interdisciplinary hackathon team (Vendor Payments track) exploring campus payment
+          interoperability and inclusive access at Jimma University.
         </p>
+        <div className="table-wrap" style={{ marginTop: 12 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Team member</th>
+                <th>Discipline</th>
+                <th>Proposed contribution</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TEAM_MEMBERS.map(([name, discipline, role]) => (
+                <tr key={name}>
+                  <td>
+                    <strong>{name}</strong>
+                  </td>
+                  <td>{discipline}</td>
+                  <td className="muted">{role}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Printer } from "lucide-react";
 import { api } from "../api";
 import { etb, when } from "../format";
+import { PageSkeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
 import type { PaymentRequest } from "../types";
 
@@ -20,7 +21,7 @@ export function ReceiptPage() {
 
   if (error) {
     return (
-      <div className="page card">
+      <div className="page card" style={{ maxWidth: 600 }}>
         <p className="error" role="alert">
           {error}
         </p>
@@ -30,23 +31,54 @@ export function ReceiptPage() {
       </div>
     );
   }
-  if (!request) {
-    return (
-      <div className="page center" role="status" aria-live="polite">
-        <div className="spinner" aria-hidden="true" />
-        <p className="muted">Loading receipt…</p>
-      </div>
-    );
-  }
+  if (!request) return <PageSkeleton rows={1} />;
 
   return (
     <div className="page">
-      <div className="card card-accent" style={{ maxWidth: 620, margin: "0 auto" }}>
-        <div className="kicker">Transaction Receipt</div>
-        <h1>Payment {request.status.toLowerCase()}</h1>
-        <StatusBadge status={request.status} />
+      <div className="card" style={{ maxWidth: 600, margin: "0 auto" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <div>
+            <div className="kicker">Digital Receipt</div>
+            <h1 style={{ fontSize: 28, marginBottom: 4 }}>{request.merchant.name}</h1>
+            <p className="small muted" style={{ margin: 0 }}>
+              {request.description}
+            </p>
+          </div>
+          <StatusBadge status={request.status} />
+        </div>
 
-        <div className="row" style={{ marginTop: 14 }}>
+        <hr className="receipt-divider" />
+
+        <div className="row">
+          <span>Requested amount</span>
+          <span className="num">{etb(request.amountEtb)}</span>
+        </div>
+        {request.quote && (
+          <>
+            <div className="row">
+              <span>Illustrative fee</span>
+              <span className="num">{etb(Number(request.quote.feeAmount.value) / 100)}</span>
+            </div>
+            <div className="row">
+              <span>Total debit</span>
+              <strong className="num" style={{ fontSize: 18, color: "var(--color-primary)" }}>
+                {etb(Number(request.quote.debitAmount.value) / 100)}
+              </strong>
+            </div>
+          </>
+        )}
+
+        <hr className="receipt-divider" />
+
+        <div className="row">
           <span>Request ID</span>
           <span className="mono small">{request.id}</span>
         </div>
@@ -60,10 +92,6 @@ export function ReceiptPage() {
           <span>Merchant reference</span>
           <span className="mono small">{request.merchantReference}</span>
         </div>
-        <div className="row">
-          <span>Merchant</span>
-          <strong>{request.merchant.name}</strong>
-        </div>
         {request.customer && (
           <div className="row">
             <span>Customer</span>
@@ -71,36 +99,12 @@ export function ReceiptPage() {
           </div>
         )}
         <div className="row">
-          <span>Description</span>
-          <span>{request.description}</span>
-        </div>
-        <div className="row">
-          <span>Requested amount</span>
-          <span className="num">{etb(request.amountEtb)}</span>
-        </div>
-        {request.quote && (
-          <>
-            <div className="row">
-              <span>Illustrative fee</span>
-              <span className="num">{etb(Number(request.quote.feeAmount.value) / 100)}</span>
-            </div>
-            <div className="row">
-              <span>Total debit</span>
-              <strong className="num">{etb(Number(request.quote.debitAmount.value) / 100)}</strong>
-            </div>
-          </>
-        )}
-        <div className="row">
           <span>Source provider</span>
-          <span>{request.sourceProvider?.name ?? "Not selected"} (simulated)</span>
+          <span>{request.sourceProvider?.name ?? "Not selected"} (Simulated)</span>
         </div>
         <div className="row">
           <span>Destination provider</span>
-          <span>{request.destinationProvider.name} (simulated)</span>
-        </div>
-        <div className="row">
-          <span>Date &amp; time</span>
-          <span>{when(request.processedAt ?? request.updatedAt)}</span>
+          <span>{request.destinationProvider.name} (Simulated)</span>
         </div>
         {request.providerTrace && (
           <div className="row">
@@ -108,15 +112,19 @@ export function ReceiptPage() {
             <span className="mono small">{request.providerTrace.adapter}</span>
           </div>
         )}
+        <div className="row">
+          <span>Date &amp; time</span>
+          <span>{when(request.processedAt ?? request.updatedAt)}</span>
+        </div>
         {request.incomingPayment && (
           <div className="row">
-            <span>Simulated incoming payment</span>
+            <span>Incoming payment resource</span>
             <span className="mono small">{request.incomingPayment.id}</span>
           </div>
         )}
         {request.outgoingPayment && (
           <div className="row" style={{ borderBottom: 0 }}>
-            <span>Simulated outgoing payment</span>
+            <span>Outgoing payment resource</span>
             <span className="mono small">{request.outgoingPayment.id}</span>
           </div>
         )}

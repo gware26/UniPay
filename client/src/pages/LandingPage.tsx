@@ -11,31 +11,33 @@ import {
   Store,
   Wallet,
 } from "lucide-react";
+import { EthiopianGeometricAccent } from "../components/BrandMotif";
 
 export function LandingPage() {
   return (
-    <div className="page">
-      <section className="hero">
-        <div>
+    <div className="pub-page">
+      {/* Editorial Hero */}
+      <section className="hero-grid">
+        <div style={{ position: "relative", zIndex: 1 }}>
           <div className="kicker">One Connected Payment Ecosystem</div>
           <h1>Different Financial Providers. One Connected Payment Experience.</h1>
           <p className="lede">
-            UniPay Ethiopia is a unified payment coordination and interoperability platform connecting
-            customers, merchants, and participating financial service providers — complementing
-            existing Ethiopian infrastructure such as EthSwitch, EIPS, and licensed providers.
+            UniPay brings customers, merchants, and participating financial service providers
+            together through one unified payment coordination platform — complementing Ethiopia&apos;s
+            existing EthSwitch and EIPS infrastructure.
           </p>
-          <div className="trust-strip" aria-label="Platform principles">
+          <div className="trust-strip" aria-label="Core safeguards">
             <span className="trust-pill">
-              <Lock size={14} color="#0f766e" aria-hidden="true" />
-              Customer-controlled consent
+              <Lock size={14} color="#2563EB" aria-hidden="true" />
+              Zero PIN or OTP collection
             </span>
             <span className="trust-pill">
-              <ShieldCheck size={14} color="#0f766e" aria-hidden="true" />
+              <ShieldCheck size={14} color="#2563EB" aria-hidden="true" />
               Complements EthSwitch / EIPS
             </span>
             <span className="trust-pill">
-              <CheckCircle2 size={14} color="#0f766e" aria-hidden="true" />
-              Unified merchant reconciliation
+              <CheckCircle2 size={14} color="#16A34A" aria-hidden="true" />
+              Unified merchant ledger
             </span>
           </div>
           <div className="actions">
@@ -45,80 +47,129 @@ export function LandingPage() {
             <Link className="btn btn-navy" to="/merchant">
               <Store size={16} aria-hidden="true" /> Merchant Dashboard
             </Link>
+            <Link className="btn" to="/auth">
+              Sign In
+            </Link>
           </div>
         </div>
 
-        <aside className="card card-accent" aria-label="Campus scenario summary">
-          <div className="kicker">UniPay Campus MVP</div>
-          <h3>150.00 ETB Cafeteria Lunch</h3>
-          <p className="muted small" style={{ marginTop: 0 }}>
-            One student pays with Demo Bank A and another pays with Demo Wallet B. Both simulated
-            payments appear in one unified merchant dashboard.
-          </p>
-          <div className="row">
-            <span>Customer source options</span>
-            <strong>Demo Bank A · Demo Wallet B</strong>
-          </div>
-          <div className="row">
-            <span>Merchant destination</span>
-            <strong>Jimma University Cafeteria</strong>
-          </div>
-          <div className="row">
-            <span>Payment Pointer</span>
-            <span className="mono small">$unipay.demo/ju-cafeteria</span>
-          </div>
-          <div className="row" style={{ borderBottom: 0 }}>
-            <span>Sample amount</span>
-            <strong className="num">150.00 ETB</strong>
-          </div>
-          <div className="actions" style={{ marginTop: 14 }}>
-            <Link className="btn btn-primary" style={{ width: "100%" }} to="/pay/pr_sample_lunch150">
-              Try 150 ETB sample flow <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-        </aside>
+        {/* Product Interface Preview + Subtle Ethiopian Geometric Motif */}
+        <div style={{ position: "relative" }}>
+          <EthiopianGeometricAccent className="hero-motif" />
+          <aside className="hero-preview" aria-label="Product interface preview">
+            <div className="hero-preview-dark">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  fontSize: 12,
+                  color: "#93C5FD",
+                  marginBottom: 8,
+                }}
+              >
+                <span>SAFE-PAY CHECKOUT PREVIEW</span>
+                <span className="mono">$unipay.demo/ju-cafeteria</span>
+              </div>
+              <div style={{ fontSize: 14, color: "#CBD5E1" }}>Jimma University Cafeteria</div>
+              <div
+                className="num"
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontSize: 32,
+                  fontWeight: 800,
+                  marginTop: 4,
+                }}
+              >
+                150.00 ETB
+              </div>
+              <div style={{ fontSize: 13, color: "#94A3B8", marginTop: 4 }}>
+                Lunch · Ref JU-LUNCH-150
+              </div>
+            </div>
+
+            <div className="row">
+              <span>Selected source</span>
+              <strong>Demo Bank A (Simulated)</strong>
+            </div>
+            <div className="row">
+              <span>Settlement rail</span>
+              <strong>Demo Wallet B (Simulated)</strong>
+            </div>
+            <div className="row">
+              <span>Illustrative fee</span>
+              <span className="num">2.00 ETB</span>
+            </div>
+            <div className="row" style={{ borderBottom: 0 }}>
+              <span>Total debit</span>
+              <strong className="num" style={{ color: "var(--color-primary)" }}>
+                152.00 ETB
+              </strong>
+            </div>
+            <div className="actions" style={{ marginTop: 14 }}>
+              <Link
+                className="btn btn-primary"
+                style={{ width: "100%" }}
+                to="/pay/pr_sample_lunch150"
+              >
+                Run 150 ETB Sample Payment <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+          </aside>
+        </div>
       </section>
 
-      <section className="grid grid-2" style={{ marginTop: 32 }}>
-        <article className="card">
-          <h2>The challenges UniPay investigates</h2>
-          <p className="muted">
-            Different financial providers can have different systems, interfaces, APIs, and payment
-            processes. UniPay investigates how to reduce fragmented payment journeys, repeated
-            developer integrations, inconsistent confirmation steps, and scattered merchant
-            reconciliation records — while complementing existing platforms such as EthSwitch, EIPS,
-            and Chapa.
-          </p>
-        </article>
-        <article className="card">
-          <h2>Three connected modules</h2>
-          <ul className="muted" style={{ paddingLeft: 20, margin: "8px 0 0" }}>
-            <li>
-              <strong>Customer Application:</strong> Scan/resolve QR requests, pick a participating
-              source, review quotes and fees, authorize safely, and keep digital receipts.
-            </li>
-            <li>
-              <strong>Merchant Dashboard:</strong> Create requests, track pending/failed/paid
-              states, filter transactions, view daily/monthly summaries, and reconcile channels.
-            </li>
-            <li>
-              <strong>Provider Integration Layer:</strong> Modular{" "}
-              <code>PaymentProvider</code> adapters (Demo Bank A and Demo Wallet B in this
-              sandbox).
-            </li>
-          </ul>
-        </article>
+      {/* Visual Ecosystem Connection */}
+      <section className="card" style={{ marginTop: 28 }}>
+        <div className="kicker">Coordinated Architecture</div>
+        <h2>Connecting Customers, Merchants, and Participating Providers</h2>
+        <p className="muted" style={{ maxWidth: "68ch" }}>
+          UniPay is not three separate apps. It is one coordination layer where customers choose a
+          supported source, merchants manage multi-channel reconciliation, and providers integrate
+          through standardized adapters.
+        </p>
+
+        <div className="eco-diagram">
+          <div className="eco-node">
+            <Wallet size={20} color="#2563EB" aria-hidden="true" />
+            <h3 style={{ marginTop: 10 }}>Customers</h3>
+            <p className="small muted" style={{ margin: 0 }}>
+              Scan QR or open link, pick Demo Bank A or Demo Wallet B, verify fees, and authorize
+              explicitly.
+            </p>
+          </div>
+          <ArrowRight size={20} color="#64748B" aria-hidden="true" style={{ margin: "0 auto" }} />
+          <div className="eco-node eco-node-center">
+            <ShieldCheck size={20} color="#2563EB" aria-hidden="true" />
+            <h3 style={{ marginTop: 10 }}>UniPay Coordination Engine</h3>
+            <p className="small muted" style={{ margin: 0 }}>
+              Enforces state transitions, duplicate protection, quotes, audit logs, and Open
+              Payments abstractions.
+            </p>
+          </div>
+          <ArrowRight size={20} color="#64748B" aria-hidden="true" style={{ margin: "0 auto" }} />
+          <div className="eco-node">
+            <Store size={20} color="#101B35" aria-hidden="true" />
+            <h3 style={{ marginTop: 10 }}>Merchants &amp; Providers</h3>
+            <p className="small muted" style={{ margin: 0 }}>
+              Confirmed payments, daily/monthly analytics, CSV reconciliation, and pluggable{" "}
+              <code>PaymentProvider</code> adapters.
+            </p>
+          </div>
+        </div>
       </section>
 
-      <section style={{ marginTop: 36 }}>
-        <h2>How it works</h2>
-        <div className="steps">
+      {/* How It Works */}
+      <section style={{ marginTop: 48 }}>
+        <div className="kicker">End-to-End Workflow</div>
+        <h2>How UniPay Works</h2>
+        <div className="steps" style={{ marginTop: 16 }}>
           {[
-            ["1", "Merchant request", "Cafeteria creates a 150 ETB request and QR/link."],
-            ["2", "Resolve pointer", "Customer scans QR or opens the request link."],
-            ["3", "Select adapter", "Customer chooses Demo Bank A or Demo Wallet B."],
-            ["4", "Quote & consent", "Fee and total are reviewed before explicit approval."],
-            ["5", "Confirm & reconcile", "Merchant updates only after provider confirmation."],
+            ["1", "Merchant request", "Create an ETB request with QR code and payment link."],
+            ["2", "Resolve pointer", "Customer scans QR or opens link to load merchant details."],
+            ["3", "Select source", "Choose Demo Bank A or Demo Wallet B as funding source."],
+            ["4", "Review & authorize", "Inspect quote, disclosed fee, and authorize safely."],
+            ["5", "Confirm & reconcile", "Merchant settles and reconciles across channels."],
           ].map(([n, t, d]) => (
             <div className="step" key={n}>
               <b>{n}</b>
@@ -131,53 +182,61 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section style={{ marginTop: 36 }}>
-        <h2>Open Payments, ILP, Rafiki &amp; National Infrastructure</h2>
-        <p className="muted" style={{ maxWidth: "70ch", marginBottom: 16 }}>
-          Open Payments and Interledger are not substitutes for Ethiopia&apos;s national switch.
-          Each layer has a distinct responsibility in the architecture.
-        </p>
-        <div className="grid grid-3">
+      {/* Three Participant Benefits */}
+      <section style={{ marginTop: 48 }}>
+        <div className="kicker">Ecosystem Value</div>
+        <h2>Designed for Every Participant</h2>
+        <div className="grid grid-3" style={{ marginTop: 16 }}>
           <article className="card">
-            <Wallet size={20} color="#0f766e" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>Open Payments &amp; Rafiki</h3>
-            <p className="small muted">
-              <strong>Open Payments</strong> standardizes Payment Pointers, Incoming Payments,
-              Quotes, and Outgoing Payments. <strong>Rafiki</strong> is an optional open-source
-              implementation foundation.
+            <QrCode size={20} color="#2563EB" aria-hidden="true" />
+            <h3 style={{ marginTop: 12 }}>Customer Benefits</h3>
+            <p className="small muted" style={{ marginBottom: 0 }}>
+              One consistent checkout flow across participating providers with transparent fee
+              quotes, explicit consent, digital receipts, and searchable history.
             </p>
           </article>
           <article className="card">
-            <Building2 size={20} color="#0f766e" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>EthSwitch / EIPS</h3>
-            <p className="small muted">
-              <strong>EthSwitch / EIPS</strong> already powers national instant payments and
-              interoperable QR. UniPay complements existing rails rather than replacing them.
+            <Store size={20} color="#2563EB" aria-hidden="true" />
+            <h3 style={{ marginTop: 12 }}>Merchant Benefits</h3>
+            <p className="small muted" style={{ marginBottom: 0 }}>
+              Accept payments from different simulated customer channels into one dashboard with
+              daily/monthly summaries, filters, and CSV reconciliation.
             </p>
           </article>
           <article className="card">
-            <Code2 size={20} color="#0f766e" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>ILP &amp; Provider Adapters</h3>
-            <p className="small muted">
-              <strong>Interledger (ILP)</strong> routes value across connected networks where
-              supported. Locally, <code>DemoBankAAdapter</code> and{" "}
-              <code>DemoWalletBAdapter</code> simulate distinct rails.
+            <Code2 size={20} color="#2563EB" aria-hidden="true" />
+            <h3 style={{ marginTop: 12 }}>Provider &amp; Developer Layer</h3>
+            <p className="small muted" style={{ marginBottom: 0 }}>
+              Standardized <code>PaymentProvider</code> adapters (<code>DemoBankAAdapter</code>,{" "}
+              <code>DemoWalletBAdapter</code>) mapped to Open Payments concepts and future EthSwitch
+              / Rafiki integrations.
             </p>
           </article>
         </div>
       </section>
 
-      <div className="actions" style={{ marginTop: 28 }}>
-        <Link className="btn" to="/customer">
-          <QrCode size={16} aria-hidden="true" /> Customer dashboard
-        </Link>
-        <Link className="btn" to="/simulator">
-          <Sliders size={16} aria-hidden="true" /> Provider sandbox
-        </Link>
-        <Link className="btn" to="/architecture">
-          Architecture &amp; scope
-        </Link>
-      </div>
+      {/* Trust & Infrastructure Coexistence */}
+      <section className="card" style={{ marginTop: 48 }}>
+        <div className="grid grid-2" style={{ alignItems: "center" }}>
+          <div>
+            <div className="kicker">Trust, Security &amp; Honest Scope</div>
+            <h2>Built to Complement National Infrastructure</h2>
+            <p className="muted" style={{ marginBottom: 0 }}>
+              UniPay is not a bank, does not hold deposits, and does not replace EthSwitch, EIPS, or
+              Chapa. It never requests real bank PINs or OTPs and marks every simulated provider
+              explicitly until formal, approved integrations are established.
+            </p>
+          </div>
+          <div className="actions" style={{ justifyContent: "flex-end", marginTop: 0 }}>
+            <Link className="btn btn-primary" to="/simulator">
+              <Sliders size={16} aria-hidden="true" /> Provider Integration
+            </Link>
+            <Link className="btn" to="/architecture">
+              <Building2 size={16} aria-hidden="true" /> Architecture &amp; Scope
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

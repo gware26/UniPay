@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, Settings2, ShieldAlert, Terminal } from "lucide-react";
+import { CheckCircle2, Cpu, RefreshCw, Settings2, ShieldAlert, Terminal } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { when } from "../format";
 import { LOCALES, type Locale } from "../i18n";
+import { PageSkeleton } from "../components/Skeleton";
 import type { SimulatedEvent } from "../types";
 
 export function SimulatorPage() {
@@ -53,7 +54,7 @@ export function SimulatorPage() {
     }
     try {
       await setConfig({ feeEtb, processDelayMs });
-      setSavedMsg("Simulator configuration updated.");
+      setSavedMsg("Provider sandbox configuration updated.");
       await loadEvents();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update simulator settings");
@@ -61,31 +62,105 @@ export function SimulatorPage() {
   };
 
   if (!data) {
-    return (
-      <div className="page center" role="status" aria-live="polite">
-        <div className="spinner" aria-hidden="true" />
-        <p className="muted">Loading simulator…</p>
-      </div>
-    );
+    return <PageSkeleton rows={2} />;
   }
 
   return (
     <div className="page">
-      <div className="kicker">Provider simulation environment</div>
-      <h1>Provider Sandbox</h1>
+      <div className="kicker">Provider Integration &amp; Sandbox Console</div>
+      <h1>Participating Provider Adapters</h1>
       <p className="lede">
-        Configure illustrative fees, provider outcomes, and settlement latency. All providers run
-        through <code>{data.adapter.adapterName}</code>.
+        Inspect participating simulated adapters, capabilities, error states, and sandbox fee or
+        settlement latency controls. Active registry: <code>{data.adapter.adapterName}</code>.
       </p>
 
-      <div className="grid grid-2" style={{ marginTop: 20 }}>
-        <form className="card card-accent" onSubmit={applySettings} noValidate>
+      <div className="kpi-grid">
+        <div className="kpi">
+          <div className="kpi-label">Simulated providers online</div>
+          <div className="kpi-value">{data.providers.length}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Default settlement outcome</div>
+          <div className="kpi-value" style={{ textTransform: "capitalize" }}>
+            {data.demoConfig.defaultOutcome}
+          </div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Webhook / event trace entries</div>
+          <div className="kpi-value">{events.length}</div>
+        </div>
+      </div>
+
+      <div className="grid grid-2" style={{ marginTop: 22 }}>
+        <section className="card">
+          <h3>
+            <Cpu size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            Participating Providers (Simulated)
+          </h3>
+          <p className="small muted">
+            Each provider implements the common <code>PaymentProviderAdapter</code> interface
+            (Quote, Authorize, Process, Status). None connect to live bank or wallet APIs.
+          </p>
+          <div className="grid" style={{ gap: 12, marginTop: 14 }}>
+            {data.providers.map((p) => (
+              <div
+                key={p.id}
+                style={{
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "var(--radius-md)",
+                  padding: 14,
+                  background: "var(--color-surface)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <strong>
+                    {p.name} ({p.shortName})
+                  </strong>
+                  <span className="badge warn">SIMULATED</span>
+                </div>
+                <p className="small muted" style={{ margin: "6px 0 10px" }}>
+                  {p.description}
+                </p>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                  <span className="mono small muted">{p.adapterName}</span>
+                  <span className="badge ok">
+                    <CheckCircle2 size={12} aria-hidden="true" /> {p.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+
+            <div className="card-subtle" style={{ borderStyle: "dashed" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <strong>External Ethiopian Rails (EthSwitch / Banks / Wallets)</strong>
+                <span className="badge muted">Not Connected</span>
+              </div>
+              <p className="small muted" style={{ margin: "6px 0 0" }}>
+                Requires formal licensing, institutional agreements, and certified sandbox credentials
+                before production adapters can be enabled.
+              </p>
+            </div>
+          </div>
+
+          <div className="actions">
+            {data.sampleRequestId && (
+              <Link className="btn btn-navy" to={`/pay/${data.sampleRequestId}`}>
+                Test 150 ETB sample checkout
+              </Link>
+            )}
+            <Link className="btn" to="/merchant">
+              Open Merchant Workspace
+            </Link>
+          </div>
+        </section>
+
+        <form className="card" onSubmit={applySettings} noValidate>
           <h3>
             <Settings2 size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            Sandbox parameters
+            Sandbox Simulation Controls
           </h3>
-          <div className="field">
-            <label>Default provider outcome</label>
+          <div className="field" style={{ marginTop: 12 }}>
+            <label>Provider settlement response mode</label>
             <div className="actions" style={{ marginTop: 4 }} role="group" aria-label="Default provider outcome">
               <button
                 type="button"
@@ -118,12 +193,12 @@ export function SimulatorPage() {
               onChange={(e) => setFeeInput(e.target.value)}
             />
             <span className="small muted">
-              Configurable for sandbox quotes only. Does not reflect real provider tariffs.
+              Configurable for sandbox quotes only. Does not reflect real provider pricing.
             </span>
           </div>
 
           <div className="field">
-            <label htmlFor="sim-delay">Simulated settlement delay (ms)</label>
+            <label htmlFor="sim-delay">Simulated settlement latency (ms)</label>
             <input
               id="sim-delay"
               type="number"
@@ -136,7 +211,7 @@ export function SimulatorPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="sim-locale">Safe-Pay Shield language preview</label>
+            <label htmlFor="sim-locale">Safe-Pay Shield copy slot (i18n architecture)</label>
             <select
               id="sim-locale"
               value={locale}
@@ -148,6 +223,7 @@ export function SimulatorPage() {
                 </option>
               ))}
             </select>
+            <span className="small muted">{LOCALES[locale].translationNote}</span>
           </div>
 
           {error && (
@@ -163,7 +239,7 @@ export function SimulatorPage() {
 
           <div className="actions">
             <button className="btn btn-primary" type="submit">
-              Save simulator config
+              Save configuration
             </button>
             <button
               className="btn"
@@ -179,82 +255,40 @@ export function SimulatorPage() {
             </button>
           </div>
         </form>
-
-        <section className="card">
-          <h3>Illustrative FSP adapters</h3>
-          <p className="small muted">
-            These represent participating providers in the prototype. None connect to live banking
-            or wallet APIs.
-          </p>
-          <div className="grid" style={{ marginTop: 12 }}>
-            {data.providers.map((p) => (
-              <div
-                key={p.id}
-                style={{
-                  border: "1px solid var(--color-border-subtle)",
-                  borderRadius: 12,
-                  padding: 12,
-                  background: "var(--color-background)",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <strong>
-                    {p.name} ({p.shortName})
-                  </strong>
-                  <span className="badge warn">SIMULATED</span>
-                </div>
-                <p className="small muted" style={{ margin: "6px 0 0" }}>
-                  {p.description}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="actions">
-            {data.sampleRequestId && (
-              <Link className="btn btn-navy" to={`/pay/${data.sampleRequestId}`}>
-                Test sample 150 ETB payment
-              </Link>
-            )}
-            <Link className="btn" to="/merchant">
-              Open merchant dashboard
-            </Link>
-          </div>
-        </section>
       </div>
 
       <section className="card" style={{ marginTop: 20 }}>
         <h3>
           <ShieldAlert size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-          Judge test scenarios
+          Evaluation &amp; Error Scenarios
         </h3>
-        <div className="grid grid-2" style={{ marginTop: 10 }}>
+        <div className="grid grid-2" style={{ marginTop: 12 }}>
           <div>
             <strong>Scenario A — Multi-Provider Success</strong>
             <p className="small muted">
-              Keep outcome on Success, pay one request via Demo Bank A and another via Demo Wallet
-              B, and see both appear in the Merchant reconciliation view.
+              Leave outcome on Success, settle one request via Demo Bank A and another via Demo
+              Wallet B, then inspect the unified Merchant ledger.
             </p>
           </div>
           <div>
-            <strong>Scenario B — Provider failure</strong>
+            <strong>Scenario B — Provider Failure &amp; Decline</strong>
             <p className="small muted">
-              Switch outcome to Failure above, approve a request, and verify the customer sees a
-              clear decline while the merchant does not mark it Paid.
+              Switch outcome to Failure above, approve a request, and verify the customer sees the
+              decline reason while the merchant never marks the request Paid.
             </p>
           </div>
           <div>
-            <strong>Scenario C — Customer cancellation</strong>
+            <strong>Scenario C — Customer Cancellation</strong>
             <p className="small muted">
-              Open any request and click Cancel before approval; the state transitions cleanly to
-              Cancelled and appears in history.
+              Open any request and select Cancel before authorization; the state transitions cleanly
+              to Cancelled and is recorded in history.
             </p>
           </div>
           <div>
-            <strong>Scenario D — Duplicate payment prevention</strong>
+            <strong>Scenario D — Duplicate Idempotency Guard</strong>
             <p className="small muted">
-              After a payment succeeds, open its receipt or payment page and click Test duplicate
-              protection to see the backend reject re-processing (409 Conflict).
+              Re-open a completed request and click Test duplicate protection to confirm the backend
+              rejects re-processing with 409 Conflict.
             </p>
           </div>
         </div>
@@ -263,12 +297,12 @@ export function SimulatorPage() {
       <section className="card" style={{ marginTop: 20 }}>
         <h3>
           <Terminal size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-          Simulated Open Payments / webhook event log
+          Simulated Open Payments &amp; Adapter Event Log
         </h3>
         {events.length === 0 ? (
-          <p className="muted">No events recorded yet.</p>
+          <p className="muted small">No events recorded yet.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" style={{ marginTop: 10 }}>
             <table className="table">
               <thead>
                 <tr>

@@ -1,17 +1,11 @@
 import { Link } from "react-router-dom";
 import { Play, RotateCcw, Sliders, Store } from "lucide-react";
+import { PageSkeleton } from "../components/Skeleton";
 import { useDemo } from "../DemoContext";
 
 export function QuickDemoPage() {
   const { data, loading, error, reset } = useDemo();
-  if (loading) {
-    return (
-      <div className="page center" role="status" aria-live="polite">
-        <div className="spinner" aria-hidden="true" />
-        <p className="muted">Loading demo session…</p>
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton rows={3} />;
   if (error || !data) {
     return (
       <div className="page card">
@@ -31,7 +25,7 @@ export function QuickDemoPage() {
         sample request — or switch accounts on the Sign In page.
       </p>
       <div className="grid grid-3" style={{ marginTop: 20 }}>
-        <article className="card card-accent">
+        <article className="card">
           <div className="kicker">Step 1 · Merchant</div>
           <h3>Create &amp; share QR</h3>
           <p className="muted small">
@@ -44,7 +38,7 @@ export function QuickDemoPage() {
             </Link>
           </div>
         </article>
-        <article className="card card-accent">
+        <article className="card">
           <div className="kicker">Step 2 · Customer</div>
           <h3>Quote &amp; Safe-Pay Shield</h3>
           <p className="muted small">
@@ -63,7 +57,7 @@ export function QuickDemoPage() {
             )}
           </div>
         </article>
-        <article className="card card-accent">
+        <article className="card">
           <div className="kicker">Step 3 · Sandbox</div>
           <h3>Outcomes &amp; reset</h3>
           <p className="muted small">

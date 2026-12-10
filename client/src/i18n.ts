@@ -1,6 +1,7 @@
 /**
- * Localization structure prepared for English (active), Amharic (am), and Afaan Oromo (om).
- * Additional full-page keys can be populated for future multilingual campus pilots.
+ * Multilingual scaffolding for English (active), Amharic (am), and Afaan Oromo (om).
+ * Per product guidelines, non-English strings are kept as verified English placeholders
+ * until reviewed by native speakers for the campus pilot.
  */
 export type Locale = "en" | "am" | "om";
 
@@ -10,31 +11,34 @@ export interface CopyBundle {
   safePayRule: string;
   approveLabel: string;
   cancelLabel: string;
+  translationNote?: string;
 }
 
 export const LOCALES: Record<Locale, CopyBundle> = {
   en: {
-    localeName: "English",
-    safePayTitle: "Safe-Pay Shield — Verify before approval",
+    localeName: "English (Active)",
+    safePayTitle: "Safe-Pay Verification",
     safePayRule:
-      "Confirm recipient name, requested amount, and illustrative fee. UniPay never asks for a bank PIN or OTP.",
+      "Verify the recipient name, requested amount, and disclosed fee before approving. UniPay never asks for a bank PIN or OTP.",
     approveLabel: "Approve payment",
     cancelLabel: "Cancel payment",
   },
   am: {
-    localeName: "Amharic (preview)",
-    safePayTitle: "Safe-Pay Shield — ከማጽደቅዎ በፊት ያረጋግጡ",
+    localeName: "Amharic (Planned slot)",
+    safePayTitle: "Safe-Pay Verification — Amharic Slot",
     safePayRule:
-      "የተቀባዩን ስም፣ መጠን እና የአገልግሎት ክፍያ ያረጋግጡ። UniPay የባንክ PIN ወይም OTP አይጠይቅም።",
-    approveLabel: "ክፍያውን አጽድቅ (Approve)",
-    cancelLabel: "ክፍያውን ሰርዝ (Cancel)",
+      "Verify the recipient name, requested amount, and disclosed fee before approving. UniPay never asks for a bank PIN or OTP.",
+    approveLabel: "Approve payment",
+    cancelLabel: "Cancel payment",
+    translationNote: "Amharic translation slot ready — awaiting native-speaker review.",
   },
   om: {
-    localeName: "Afaan Oromo (preview)",
-    safePayTitle: "Safe-Pay Shield — Osoo hin mirkaneessin dura ilaali",
+    localeName: "Afaan Oromo (Planned slot)",
+    safePayTitle: "Safe-Pay Verification — Afaan Oromo Slot",
     safePayRule:
-      "Maqaa fudhattuu, maallaqa gaafatame fi kaffaltii tajaajilaa mirkaneessi. UniPay PIN ykn OTP hin gaafatu.",
-    approveLabel: "Kaffaltii mirkaneessi (Approve)",
-    cancelLabel: "Haquu (Cancel)",
+      "Verify the recipient name, requested amount, and disclosed fee before approving. UniPay never asks for a bank PIN or OTP.",
+    approveLabel: "Approve payment",
+    cancelLabel: "Cancel payment",
+    translationNote: "Afaan Oromo translation slot ready — awaiting native-speaker review.",
   },
 };

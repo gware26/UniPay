@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, QrCode } from "lucide-react";
 import { extractRequestId } from "../format";
 
 export function ScanPage() {
@@ -74,18 +74,22 @@ export function ScanPage() {
 
   return (
     <div className="page">
-      <div className="kicker">QR &amp; payment link scanner</div>
-      <h1>Scan payment QR</h1>
+      <div className="kicker">QR &amp; Payment Link Scanner</div>
+      <h1>Scan Payment QR</h1>
       <p className="muted">
         QR codes identify a UniPay payment request — they are not a payment network and contain no
-        credentials.
+        credentials or banking secrets.
       </p>
-      <div className="grid grid-2" style={{ marginTop: 16 }}>
+
+      <div className="grid grid-2" style={{ marginTop: 20 }}>
         <div className="card">
-          <h3>Camera or QR image</h3>
-          <div id="qr-reader" />
+          <h3>
+            <QrCode size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6, color: "#2563EB" }} />
+            Camera or QR Image
+          </h3>
+          <div id="qr-reader" style={{ marginTop: 12 }} />
           {error && (
-            <p className="error" role="alert">
+            <p className="error" role="alert" style={{ marginTop: 12 }}>
               {error}
             </p>
           )}
@@ -99,13 +103,14 @@ export function ScanPage() {
             />
           </div>
         </div>
-        <form className="card card-accent" onSubmit={onManual} noValidate>
-          <h3>Or enter payment link / reference manually</h3>
+
+        <form className="card" onSubmit={onManual} noValidate>
+          <h3>Enter payment link or reference</h3>
           <p className="small muted">
-            Paste the payment URL copied from the merchant dashboard or enter a request identifier
-            such as <code className="small">pr_sample_lunch150</code>.
+            Paste the payment URL copied from the merchant workspace or enter a request ID such as{" "}
+            <code className="small">pr_sample_lunch150</code>.
           </p>
-          <div className="field" style={{ marginTop: 12 }}>
+          <div className="field" style={{ marginTop: 14 }}>
             <label htmlFor="scan-manual">Payment link or request ID</label>
             <input
               id="scan-manual"

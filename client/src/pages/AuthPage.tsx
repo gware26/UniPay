@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Lock, LogIn, Store, UserPlus } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
+import { PageSkeleton } from "../components/Skeleton";
 
 type Tab = "signin" | "signup";
 type Role = "customer" | "merchant";
@@ -26,12 +27,7 @@ export function AuthPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (!data) {
-    return (
-      <div className="page center" role="status" aria-live="polite">
-        <div className="spinner" aria-hidden="true" />
-        <p className="muted">Loading accounts…</p>
-      </div>
-    );
+    return <PageSkeleton rows={2} />;
   }
 
   const handleCustomerLogin = (customerId: string) => {
@@ -93,38 +89,60 @@ export function AuthPage() {
   };
 
   return (
-    <div className="page">
-      <div className="kicker">Account Access</div>
-      <h1>Sign in or Create Account</h1>
+    <div className="pub-page">
+      <div className="kicker">Workspace Access</div>
+      <h1>Sign in or Create Profile</h1>
       <p className="lede">
-        Choose an existing customer or merchant account, or register a new profile. Passwordless
-        prototype access — no bank PINs or OTPs are collected.
+        Select a campus customer or merchant profile, or register a new reusable Payment Pointer.
+        Passwordless prototype access — real banking credentials, PINs, and OTPs are never requested.
       </p>
 
       {session && (
-        <div className="alert-box alert-shield" style={{ marginTop: 18, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+        <div
+          className="alert-box alert-shield"
+          style={{
+            marginTop: 20,
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+          }}
+        >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <CheckCircle2 size={17} color="#0f766e" aria-hidden="true" />
+            <CheckCircle2 size={18} color="#2563EB" aria-hidden="true" />
             <span>
-              Currently signed in as{" "}
+              Active session:{" "}
               <strong>
                 {session.role === "merchant" ? data.merchant.name : data.customer.name}
               </strong>{" "}
               ({session.role}).
             </span>
           </div>
-          <button type="button" className="btn" style={{ minHeight: 36, padding: "6px 12px" }} onClick={logout}>
-            Log out
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            <Link
+              className="btn btn-primary"
+              style={{ minHeight: 36, padding: "6px 12px" }}
+              to={session.role === "merchant" ? "/merchant" : "/customer"}
+            >
+              Open Workspace
+            </Link>
+            <button
+              type="button"
+              className="btn"
+              style={{ minHeight: 36, padding: "6px 12px" }}
+              onClick={logout}
+            >
+              Log out
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="actions" role="tablist" aria-label="Authentication mode">
+      <div className="tabs" role="tablist" aria-label="Authentication mode">
         <button
           type="button"
           role="tab"
           aria-selected={tab === "signin"}
-          className={`btn ${tab === "signin" ? "btn-primary" : ""}`}
+          className={`tab-btn ${tab === "signin" ? "active" : ""}`}
           onClick={() => {
             setTab("signin");
             setError(null);
@@ -136,7 +154,7 @@ export function AuthPage() {
           type="button"
           role="tab"
           aria-selected={tab === "signup"}
-          className={`btn ${tab === "signup" ? "btn-primary" : ""}`}
+          className={`tab-btn ${tab === "signup" ? "active" : ""}`}
           onClick={() => {
             setTab("signup");
             setError(null);
@@ -147,13 +165,14 @@ export function AuthPage() {
       </div>
 
       {tab === "signin" ? (
-        <div className="grid grid-2" style={{ marginTop: 20 }}>
-          <section className="card card-accent">
+        <div className="grid grid-2">
+          <section className="card">
             <h3>Customer accounts</h3>
             <p className="small muted">
-              Sign in as a student or staff member to pay campus merchants and view receipts.
+              Enter the customer workspace to scan payment requests, choose a simulated provider,
+              and authorize payments.
             </p>
-            <div className="grid" style={{ marginTop: 12 }}>
+            <div className="grid" style={{ marginTop: 14 }}>
               {(data.customers ?? [data.customer]).map((c) => {
                 const isCurrent = session?.role === "customer" && session.id === c.id;
                 return (
@@ -169,9 +188,9 @@ export function AuthPage() {
                       <div className="mono small muted">{c.paymentPointer}</div>
                     </div>
                     {isCurrent ? (
-                      <CheckCircle2 size={18} color="#0f766e" aria-hidden="true" />
+                      <CheckCircle2 size={18} color="#2563EB" aria-hidden="true" />
                     ) : (
-                      <ArrowRight size={16} aria-hidden="true" />
+                      <ArrowRight size={16} color="#64748B" aria-hidden="true" />
                     )}
                   </button>
                 );
@@ -179,12 +198,13 @@ export function AuthPage() {
             </div>
           </section>
 
-          <section className="card card-accent">
+          <section className="card">
             <h3>Merchant accounts</h3>
             <p className="small muted">
-              Sign in as a campus vendor to issue QR payment requests and track settlements.
+              Enter the merchant dashboard to generate QR payment requests, monitor settlements,
+              and reconcile channels.
             </p>
-            <div className="grid" style={{ marginTop: 12 }}>
+            <div className="grid" style={{ marginTop: 14 }}>
               {(data.merchants ?? [data.merchant]).map((m) => {
                 const isCurrent = session?.role === "merchant" && session.id === m.id;
                 return (
@@ -200,9 +220,9 @@ export function AuthPage() {
                       <div className="mono small muted">{m.paymentPointer}</div>
                     </div>
                     {isCurrent ? (
-                      <CheckCircle2 size={18} color="#0f766e" aria-hidden="true" />
+                      <CheckCircle2 size={18} color="#2563EB" aria-hidden="true" />
                     ) : (
-                      <Store size={18} color="#0f172a" aria-hidden="true" />
+                      <Store size={18} color="#101B35" aria-hidden="true" />
                     )}
                   </button>
                 );
@@ -211,14 +231,14 @@ export function AuthPage() {
           </section>
         </div>
       ) : (
-        <form className="card card-accent" style={{ marginTop: 20, maxWidth: 620 }} onSubmit={onSignUp} noValidate>
+        <form className="card" style={{ maxWidth: 620 }} onSubmit={onSignUp} noValidate>
           <h3>Create an account</h3>
           <p className="small muted">
-            Registers a reusable Payment Pointer (<code>$unipay.demo/…</code>). Real banking
+            Issues a reusable sandbox Payment Pointer (<code>$unipay.demo/…</code>). Real banking
             credentials are never asked here.
           </p>
 
-          <div className="actions" style={{ marginTop: 10, marginBottom: 16 }} role="group" aria-label="Account type">
+          <div className="actions" style={{ marginTop: 12, marginBottom: 18 }} role="group" aria-label="Account type">
             <button
               type="button"
               aria-pressed={role === "customer"}
@@ -317,7 +337,10 @@ export function AuthPage() {
             </>
           )}
 
-          <div className="small muted" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+          <div
+            className="small muted"
+            style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}
+          >
             <Lock size={14} aria-hidden="true" />
             <span>Passwordless prototype login — no PINs or passwords required.</span>
           </div>

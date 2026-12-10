@@ -8,38 +8,6 @@ import { LOCALES, type Locale } from "../i18n";
 import { StatusBadge } from "../components/StatusBadge";
 import type { PaymentRequest } from "../types";
 
-const ASSISTED_COPY: Record<
-  Locale,
-  {
-    stepTitle: string;
-    readAloudIntro: string;
-    confirmCheck: string;
-    zeroPinNote: string;
-  }
-> = {
-  en: {
-    stepTitle: "Read aloud with customer (English)",
-    readAloudIntro: "Verify these exact details with the customer before handing back control:",
-    confirmCheck: "Customer confirmed merchant name, ETB amount, and fee verbally.",
-    zeroPinNote:
-      "Agent rule: Never ask for, view, enter, or store the customer's bank PIN, password, or OTP.",
-  },
-  am: {
-    stepTitle: "ለደንበኛው ጮክ ብለው ያንብቡ (Amharic)",
-    readAloudIntro: "ደንበኛው ከማጽደቁ በፊት እነዚህን ዝርዝሮች በጋራ ያረጋግጡ:",
-    confirmCheck: "ደንበኛው የነጋዴውን ስም፣ የብር መጠን እና የአገልግሎት ክፍያ አረጋግጧል።",
-    zeroPinNote:
-      "የወኪል ህግ: የደንበኛውን የባንክ PIN፣ የይለፍ ቃል ወይም OTP በፍጹም አይጠይቁ ወይም አይመልከቱ።",
-  },
-  om: {
-    stepTitle: "Maamilaaf sagalee ol kaasanii dubbisaa (Afaan Oromo)",
-    readAloudIntro: "Osoo maamilli hin mirkaneessin dura odeeffannoo kana waliin mirkaneessaa:",
-    confirmCheck: "Maamilli maqaa daldalaa, maallaqa ETB fi kaffaltii tajaajilaa mirkaneesseera.",
-    zeroPinNote:
-      "Seera bakka bu'aa: PIN baankii, jecha iccitii ykn OTP maamilaa gonkumaa hin gaafatinaa, hin ilaalinaa.",
-  },
-};
-
 export function AssistedAccessPage() {
   const { data, locale, setLocale } = useDemo();
   const navigate = useNavigate();
@@ -50,7 +18,6 @@ export function AssistedAccessPage() {
   const [error, setError] = useState<string | null>(null);
 
   const shield = LOCALES[locale];
-  const assisted = ASSISTED_COPY[locale];
 
   const loadRequest = async (rawId: string) => {
     const id = extractRequestId(rawId);
@@ -90,27 +57,26 @@ export function AssistedAccessPage() {
   return (
     <div className="page">
       <div className="kicker">Inclusive Access Prototype</div>
-      <h1>Assisted-Access &amp; Safe-Pay Shield</h1>
+      <h1>Assisted-Access &amp; Safe-Pay Verification</h1>
       <p className="lede">
-        Demonstrates how a verified campus pharmacy or shop helper can assist a customer with
-        limited mobile data or digital-payment familiarity — while keeping authorization strictly
-        under the customer&apos;s control.
+        Demonstrates how a verified campus shop or pharmacy helper can assist a customer with
+        request lookup while keeping payment authorization strictly under the customer&apos;s
+        control.
       </p>
 
       <div className="alert-box alert-shield" style={{ marginTop: 18 }}>
-        <ShieldAlert size={18} color="#0f766e" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+        <ShieldAlert size={18} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
         <div>
-          <strong>Prototype scope notice:</strong> This screen illustrates the assisted-access
-          workflow from Group 4&apos;s proposal. Live agent floats, offline settlement, and USSD
-          provider fallbacks are not active in this demo and require formal provider authorization.
+          <strong>Prototype scope notice:</strong> Live agent floats, offline settlement, and USSD
+          provider fallbacks are not active in this prototype and require formal provider approval.
         </div>
       </div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
-        <section className="card card-accent">
+        <section className="card">
           <h3>
-            <HandHelping size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            1. Agent lookup &amp; language selection
+            <HandHelping size={18} color="#2563EB" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            1. Helper lookup &amp; language readiness
           </h3>
           <p className="small muted">
             Trusted campus point example: <strong>Campus Gate Pharmacy (Assisted Point)</strong>
@@ -128,7 +94,7 @@ export function AssistedAccessPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="assisted-lang">Customer&apos;s preferred language</label>
+              <label htmlFor="assisted-lang">Preferred language slot</label>
               <select
                 id="assisted-lang"
                 value={locale}
@@ -153,48 +119,43 @@ export function AssistedAccessPage() {
             </button>
           </form>
 
-          <div
-            style={{
-              marginTop: 18,
-              padding: 14,
-              borderRadius: 12,
-              background: "var(--color-surface-muted)",
-              border: "1px solid var(--color-border-subtle)",
-            }}
-          >
+          <div className="card-subtle" style={{ marginTop: 18 }}>
             <strong className="small" style={{ color: "var(--color-navy)" }}>
               Safeguard rules
             </strong>
             <ul className="small muted" style={{ paddingLeft: 18, margin: "8px 0 0" }}>
-              <li>Agent connectivity bridges request lookup only; it never settles offline.</li>
-              <li>{assisted.zeroPinNote}</li>
+              <li>Helper connectivity bridges request lookup only; it never settles offline.</li>
+              <li>Zero PIN sharing: never ask for, view, or enter the customer&apos;s PIN/OTP.</li>
               <li>If recipient name or amount mismatches, stop and cancel immediately.</li>
             </ul>
           </div>
         </section>
 
-        <section className="card card-accent">
+        <section className="card">
           <h3>
-            <Volume2 size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            2. {assisted.stepTitle}
+            <Volume2 size={18} color="#2563EB" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            2. Read aloud with customer
           </h3>
 
           {!request ? (
             <p className="muted small">
               Load a payment request on the left (e.g. <code>pr_sample_lunch150</code>) to display
-              its Safe-Pay Shield read-aloud card.
+              its Safe-Pay verification details.
             </p>
           ) : (
             <>
-              <p className="small muted">{assisted.readAloudIntro}</p>
-
               <div className="alert-box alert-shield" style={{ marginBottom: 14 }}>
-                <ShieldCheck size={18} color="#0f766e" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                <ShieldCheck size={18} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                 <div>
-                  <strong style={{ color: "var(--color-primary)" }}>{shield.safePayTitle}</strong>
+                  <strong style={{ color: "var(--color-navy)" }}>{shield.safePayTitle}</strong>
                   <p className="small muted" style={{ margin: "4px 0 0" }}>
                     {shield.safePayRule}
                   </p>
+                  {shield.translationNote && (
+                    <p className="small muted" style={{ margin: "4px 0 0", fontStyle: "italic" }}>
+                      {shield.translationNote}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -207,7 +168,7 @@ export function AssistedAccessPage() {
                 <span className="mono small">{request.merchant.paymentPointer}</span>
               </div>
               <div className="row">
-                <span>Item / description</span>
+                <span>Description</span>
                 <span>{request.description}</span>
               </div>
               <div className="row">
@@ -215,7 +176,7 @@ export function AssistedAccessPage() {
                 <strong className="num">{etb(request.amountEtb)}</strong>
               </div>
               <div className="row">
-                <span>Illustrative demo fee</span>
+                <span>Illustrative fee</span>
                 <span className="num">{etb(feeEtb)}</span>
               </div>
               <div className="row">
@@ -223,7 +184,7 @@ export function AssistedAccessPage() {
                 <span className="mono small">{request.merchantReference}</span>
               </div>
               <div className="row" style={{ borderBottom: 0 }}>
-                <span>Current status</span>
+                <span>Status</span>
                 <StatusBadge status={request.status} />
               </div>
 
@@ -236,7 +197,7 @@ export function AssistedAccessPage() {
                   marginTop: 14,
                   padding: 12,
                   borderRadius: 12,
-                  border: "1px solid var(--color-border)",
+                  border: "1px solid var(--color-border-strong)",
                   cursor: "pointer",
                   background: customerConfirmed ? "var(--color-ok-bg)" : "var(--color-surface)",
                 }}
@@ -249,7 +210,7 @@ export function AssistedAccessPage() {
                   style={{ width: 20, height: 20, marginTop: 2, accentColor: "var(--color-primary)" }}
                 />
                 <span className="small" style={{ fontWeight: 600 }}>
-                  {assisted.confirmCheck}
+                  Customer verbally confirmed merchant name, ETB amount, and fee.
                 </span>
               </label>
 

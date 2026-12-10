@@ -1,3 +1,6 @@
+import { Link } from "react-router-dom";
+import { ArrowRight, Layers, ShieldCheck } from "lucide-react";
+
 const TEAM_MEMBERS = [
   ["Gudina Ware", "Information Science", "Product coordination & solution design"],
   ["Abdi Geremu", "Information Science", "Open Payments research & prototype integration"],
@@ -27,44 +30,50 @@ const ECOSYSTEM_BENCHMARK = [
 
 export function ArchitecturePage() {
   return (
-    <div className="page">
+    <div className="pub-page">
       <div className="kicker">Architecture &amp; Honest Scope</div>
       <h1>UniPay Coordination &amp; Integration Layer</h1>
       <p className="lede">
         UniPay Ethiopia is a unified payment experience and integration layer — not a replacement
-        for EthSwitch, banks, or licensed payment gateways. This prototype simulates two provider
-        integrations locally without transferring real ETB.
+        for EthSwitch, banks, or licensed payment gateways. This prototype simulates participating
+        provider integrations locally without transferring real ETB.
       </p>
 
-      <div className="arch" style={{ marginTop: 20 }}>
-        <article className="card card-accent">
-          <h3>Implemented in Prototype</h3>
-          <ul style={{ paddingLeft: 20, margin: "8px 0 0" }}>
-            <li>Customer journey: resolve request, pick simulated source, review quote, authorize</li>
-            <li>Merchant dashboard: payment requests, QR/links, status monitor, channel reconciliation &amp; CSV export</li>
-            <li>Two simulated provider rails flowing into one unified merchant ledger</li>
+      <div className="grid grid-2" style={{ marginTop: 24 }}>
+        <article className="card">
+          <h3>
+            <Layers size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6, color: "#2563EB" }} />
+            Implemented in Prototype
+          </h3>
+          <ul style={{ paddingLeft: 20, margin: "10px 0 0", display: "grid", gap: 6 }}>
+            <li>Customer checkout flow: resolve request, pick simulated source, review quote, authorize</li>
+            <li>Merchant workspace: payment requests, QR/links, channel analytics, CSV export &amp; reconciliation</li>
+            <li>Multiple simulated provider rails flowing into one unified merchant ledger</li>
             <li>
               Modular coordination engine backed by <code>ProviderRegistry</code>,{" "}
               <code>DemoBankAAdapter</code>, and <code>DemoWalletBAdapter</code>
             </li>
-            <li>Passwordless account switching, assisted-access Safe-Pay Shield (EN / AM / OM), and sandbox event log</li>
+            <li>Passwordless profile switching, Safe-Pay Shield preview, and provider sandbox console</li>
           </ul>
         </article>
-        <article className="card card-accent">
-          <h3>What UniPay Does Not Promise (v1)</h3>
-          <ul style={{ paddingLeft: 20, margin: "8px 0 0" }}>
+        <article className="card">
+          <h3>
+            <ShieldCheck size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6, color: "#101B35" }} />
+            What UniPay Does Not Promise (v1)
+          </h3>
+          <ul style={{ paddingLeft: 20, margin: "10px 0 0", display: "grid", gap: 6 }}>
             <li>Connecting every Ethiopian bank and wallet out of the box</li>
-            <li>Live Demo Bank A-to-Demo Wallet B interoperability without real banking APIs</li>
+            <li>Live bank-to-wallet transfers without authorized banking APIs</li>
             <li>Zero transaction fees or guaranteed instant settlement</li>
-            <li>Replacing EthSwitch, Ethiopay, or existing national payment infrastructure</li>
-            <li>Live agent emergency floats or offline settlement without NBE &amp; provider approval</li>
+            <li>Replacing EthSwitch, EthioPay, Chapa, or national financial infrastructure</li>
+            <li>Unverified translations — Amharic and Afaan Oromo slots await native linguist review</li>
           </ul>
         </article>
       </div>
 
-      <section className="card" style={{ marginTop: 16 }}>
-        <h3>How the technologies fit</h3>
-        <div className="table-wrap" style={{ marginTop: 8 }}>
+      <section className="card" style={{ marginTop: 18 }}>
+        <h3>Technology Responsibilities</h3>
+        <div className="table-wrap" style={{ marginTop: 10 }}>
           <table className="table">
             <thead>
               <tr>
@@ -86,13 +95,13 @@ export function ArchitecturePage() {
         </div>
       </section>
 
-      <section className="card" style={{ marginTop: 16 }}>
+      <section className="card" style={{ marginTop: 18 }}>
         <h3>Ethiopian Ecosystem Context &amp; Competitor Benchmarking</h3>
         <p className="small muted">
           Before finalizing any pilot, Group 4 benchmarks existing Ethiopian capabilities so UniPay
-          solves specific, validated gaps rather than duplicating national infrastructure.
+          solves specific, validated campus gaps rather than duplicating national infrastructure.
         </p>
-        <div className="table-wrap" style={{ marginTop: 8 }}>
+        <div className="table-wrap" style={{ marginTop: 10 }}>
           <table className="table">
             <thead>
               <tr>
@@ -114,7 +123,7 @@ export function ArchitecturePage() {
         </div>
       </section>
 
-      <section className="card" style={{ marginTop: 16 }}>
+      <section className="card" style={{ marginTop: 18 }}>
         <h3>Group 4 — Jimma University</h3>
         <p className="small muted">
           Interdisciplinary hackathon team (Vendor Payments track) exploring campus payment
@@ -143,6 +152,15 @@ export function ArchitecturePage() {
           </table>
         </div>
       </section>
+
+      <div className="actions">
+        <Link className="btn btn-primary" to="/demo">
+          Run Guided Demo <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+        <Link className="btn" to="/simulator">
+          Provider Sandbox Console
+        </Link>
+      </div>
     </div>
   );
 }

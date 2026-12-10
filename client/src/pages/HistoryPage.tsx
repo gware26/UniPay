@@ -1,38 +1,54 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ReceiptText } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
 import { StatusBadge } from "../components/StatusBadge";
+import { PageSkeleton } from "../components/Skeleton";
 import type { TransactionRecord } from "../types";
 
 export function HistoryPage() {
   const { data } = useDemo();
   const [txs, setTxs] = useState<TransactionRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"ALL" | "SUCCEEDED" | "FAILED" | "CANCELLED">("ALL");
 
   useEffect(() => {
     if (!data) return;
-    void api.customerTx(data.customer.id).then(setTxs);
+    setLoading(true);
+    void api
+      .customerTx(data.customer.id)
+      .then(setTxs)
+      .finally(() => setLoading(false));
   }, [data]);
+
+  if (!data || loading) {
+    return <PageSkeleton rows={2} />;
+  }
 
   const filtered = filter === "ALL" ? txs : txs.filter((t) => t.status === filter);
 
   return (
     <div className="page">
-      <div className="kicker">Customer records</div>
-      <h1>Transaction history</h1>
-      <div className="actions" style={{ marginTop: 8, marginBottom: 16 }} role="group" aria-label="Filter transactions by status">
+      <div className="kicker">Customer Records</div>
+      <h1>Transaction History</h1>
+      <p className="muted" style={{ marginTop: 4 }}>
+        Simulated customer debit history for <strong>{data.customer.name}</strong>.
+      </p>
+
+      <div className="tabs" role="tablist" aria-label="Filter transactions by status">
         {(["ALL", "SUCCEEDED", "FAILED", "CANCELLED"] as const).map((status) => (
           <button
             key={status}
             type="button"
-            aria-pressed={filter === status}
-            className={`btn ${filter === status ? "btn-primary" : ""}`}
+            role="tab"
+            aria-selected={filter === status}
+            className={`tab-btn ${filter === status ? "active" : ""}`}
             onClick={() => setFilter(status)}
           >
             {status === "ALL"
-              ? "All"
+              ? `All (${txs.length})`
               : status === "SUCCEEDED"
                 ? "Paid"
                 : status === "FAILED"
@@ -41,9 +57,15 @@ export function HistoryPage() {
           </button>
         ))}
       </div>
+
       <div className="card">
         {filtered.length === 0 ? (
-          <p className="muted">No transactions match this filter.</p>
+          <div className="card-subtle" style={{ textAlign: "center", padding: 28 }}>
+            <ReceiptText size={26} color="#64748B" aria-hidden="true" />
+            <p className="muted small" style={{ margin: "10px 0 0" }}>
+              No transactions match this filter yet.
+            </p>
+          </div>
         ) : (
           <div className="table-wrap">
             <table className="table">

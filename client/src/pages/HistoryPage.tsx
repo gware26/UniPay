@@ -43,7 +43,7 @@ export function HistoryPage() {
       </div>
       <div className="card">
         {filtered.length === 0 ? (
-          <p className="muted">No demo transactions match this filter.</p>
+          <p className="muted">No transactions match this filter.</p>
         ) : (
           <div className="table-wrap">
             <table className="table">

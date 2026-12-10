@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Lock, Store, UserCheck, UserPlus } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, LogIn, Store, UserPlus } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 
@@ -8,7 +8,7 @@ type Tab = "signin" | "signup";
 type Role = "customer" | "merchant";
 
 export function AuthPage() {
-  const { data, setActiveCustomerId, refresh } = useDemo();
+  const { data, session, loginAsCustomer, loginAsMerchant, logout, refresh } = useDemo();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<Tab>("signin");
@@ -29,17 +29,18 @@ export function AuthPage() {
     return (
       <div className="page center" role="status" aria-live="polite">
         <div className="spinner" aria-hidden="true" />
-        <p className="muted">Loading demo accounts…</p>
+        <p className="muted">Loading accounts…</p>
       </div>
     );
   }
 
-  const signInCustomer = (customerId: string) => {
-    setActiveCustomerId(customerId);
+  const handleCustomerLogin = (customerId: string) => {
+    loginAsCustomer(customerId);
     navigate("/customer");
   };
 
-  const signInMerchant = (merchantId: string) => {
+  const handleMerchantLogin = (merchantId: string) => {
+    loginAsMerchant(merchantId);
     navigate(`/merchant?merchant=${encodeURIComponent(merchantId)}`);
   };
 
@@ -49,7 +50,7 @@ export function AuthPage() {
 
     if (role === "customer") {
       if (studentName.trim().length < 2) {
-        setError("Enter a display name (at least 2 characters).");
+        setError("Enter a full name (at least 2 characters).");
         return;
       }
       setBusy(true);
@@ -60,10 +61,10 @@ export function AuthPage() {
           defaultProviderId: studentProviderId,
         });
         await refresh();
-        setActiveCustomerId(created.id);
+        loginAsCustomer(created.id);
         navigate("/customer");
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not create demo customer");
+        setError(err instanceof Error ? err.message : "Could not create customer account");
       } finally {
         setBusy(false);
       }
@@ -82,9 +83,10 @@ export function AuthPage() {
         destinationProviderId: merchantProviderId,
       });
       await refresh();
+      loginAsMerchant(created.id);
       navigate(`/merchant?merchant=${encodeURIComponent(created.id)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create demo merchant");
+      setError(err instanceof Error ? err.message : "Could not create merchant account");
     } finally {
       setBusy(false);
     }
@@ -92,23 +94,32 @@ export function AuthPage() {
 
   return (
     <div className="page">
-      <div className="kicker">Passwordless Demo Access</div>
-      <h1>Demo Sign-In &amp; Onboarding</h1>
+      <div className="kicker">Account Access</div>
+      <h1>Sign in or Create Account</h1>
       <p className="lede">
-        Switch between preconfigured Jimma University demo accounts or create a sample student or
-        merchant profile — with zero passwords, PINs, or OTPs.
+        Choose an existing customer or merchant account, or register a new profile. Passwordless
+        prototype access — no bank PINs or OTPs are collected.
       </p>
 
-      <div className="alert-box alert-shield" style={{ marginTop: 18 }}>
-        <Lock size={17} color="#0f766e" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-        <div>
-          <strong>Demo notice:</strong> No real registration or authentication is required to test
-          UniPay. Real bank/wallet login happens at the licensed provider&apos;s own IdP in
-          production, never inside UniPay.
+      {session && (
+        <div className="alert-box alert-shield" style={{ marginTop: 18, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <CheckCircle2 size={17} color="#0f766e" aria-hidden="true" />
+            <span>
+              Currently signed in as{" "}
+              <strong>
+                {session.role === "merchant" ? data.merchant.name : data.customer.name}
+              </strong>{" "}
+              ({session.role}).
+            </span>
+          </div>
+          <button type="button" className="btn" style={{ minHeight: 36, padding: "6px 12px" }} onClick={logout}>
+            Log out
+          </button>
         </div>
-      </div>
+      )}
 
-      <div className="actions" role="tablist" aria-label="Demo access mode">
+      <div className="actions" role="tablist" aria-label="Authentication mode">
         <button
           type="button"
           role="tab"
@@ -119,7 +130,7 @@ export function AuthPage() {
             setError(null);
           }}
         >
-          <UserCheck size={16} aria-hidden="true" /> Demo Sign-In (1-Click)
+          <LogIn size={16} aria-hidden="true" /> Sign In
         </button>
         <button
           type="button"
@@ -131,27 +142,26 @@ export function AuthPage() {
             setError(null);
           }}
         >
-          <UserPlus size={16} aria-hidden="true" /> Demo Sign-Up (Create Sample Profile)
+          <UserPlus size={16} aria-hidden="true" /> Create Account
         </button>
       </div>
 
       {tab === "signin" ? (
         <div className="grid grid-2" style={{ marginTop: 20 }}>
           <section className="card card-accent">
-            <h3>Customer demo accounts</h3>
+            <h3>Customer accounts</h3>
             <p className="small muted">
-              Select a fictional student/staff profile to test QR scanning, quotes, and payment
-              consent.
+              Sign in as a student or staff member to pay campus merchants and view receipts.
             </p>
             <div className="grid" style={{ marginTop: 12 }}>
               {(data.customers ?? [data.customer]).map((c) => {
-                const isCurrent = data.customer.id === c.id;
+                const isCurrent = session?.role === "customer" && session.id === c.id;
                 return (
                   <button
                     key={c.id}
                     type="button"
                     className={`provider ${isCurrent ? "selected" : ""}`}
-                    onClick={() => signInCustomer(c.id)}
+                    onClick={() => handleCustomerLogin(c.id)}
                   >
                     <div>
                       <strong>{c.name}</strong>
@@ -170,38 +180,45 @@ export function AuthPage() {
           </section>
 
           <section className="card card-accent">
-            <h3>Merchant demo accounts</h3>
+            <h3>Merchant accounts</h3>
             <p className="small muted">
-              Select a Jimma University campus vendor to create payment requests and monitor status.
+              Sign in as a campus vendor to issue QR payment requests and track settlements.
             </p>
             <div className="grid" style={{ marginTop: 12 }}>
-              {(data.merchants ?? [data.merchant]).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className="provider"
-                  onClick={() => signInMerchant(m.id)}
-                >
-                  <div>
-                    <strong>{m.name}</strong>
-                    <div className="small muted">{m.location}</div>
-                    <div className="mono small muted">{m.paymentPointer}</div>
-                  </div>
-                  <Store size={18} color="#0f172a" aria-hidden="true" />
-                </button>
-              ))}
+              {(data.merchants ?? [data.merchant]).map((m) => {
+                const isCurrent = session?.role === "merchant" && session.id === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`provider ${isCurrent ? "selected" : ""}`}
+                    onClick={() => handleMerchantLogin(m.id)}
+                  >
+                    <div>
+                      <strong>{m.name}</strong>
+                      <div className="small muted">{m.location}</div>
+                      <div className="mono small muted">{m.paymentPointer}</div>
+                    </div>
+                    {isCurrent ? (
+                      <CheckCircle2 size={18} color="#0f766e" aria-hidden="true" />
+                    ) : (
+                      <Store size={18} color="#0f172a" aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </section>
         </div>
       ) : (
         <form className="card card-accent" style={{ marginTop: 20, maxWidth: 620 }} onSubmit={onSignUp} noValidate>
-          <h3>Create a temporary demo profile</h3>
+          <h3>Create an account</h3>
           <p className="small muted">
-            Generates a reusable demo Payment Pointer (e.g. <code>$unipay.demo/name</code>) in the
-            sandbox. Do not enter real financial details.
+            Registers a reusable Payment Pointer (<code>$unipay.demo/…</code>). Real banking
+            credentials are never asked here.
           </p>
 
-          <div className="actions" style={{ marginTop: 10, marginBottom: 16 }} role="group" aria-label="Account role">
+          <div className="actions" style={{ marginTop: 10, marginBottom: 16 }} role="group" aria-label="Account type">
             <button
               type="button"
               aria-pressed={role === "customer"}
@@ -229,7 +246,7 @@ export function AuthPage() {
           {role === "customer" ? (
             <>
               <div className="field">
-                <label htmlFor="signup-student-name">Display name (fictional or first name)</label>
+                <label htmlFor="signup-student-name">Full name</label>
                 <input
                   id="signup-student-name"
                   value={studentName}
@@ -248,7 +265,7 @@ export function AuthPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="signup-student-provider">Default simulated funding provider</label>
+                <label htmlFor="signup-student-provider">Preferred payment provider</label>
                 <select
                   id="signup-student-provider"
                   value={studentProviderId}
@@ -265,7 +282,7 @@ export function AuthPage() {
           ) : (
             <>
               <div className="field">
-                <label htmlFor="signup-merchant-name">Merchant / shop name</label>
+                <label htmlFor="signup-merchant-name">Business / shop name</label>
                 <input
                   id="signup-merchant-name"
                   value={merchantName}
@@ -275,7 +292,7 @@ export function AuthPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="signup-merchant-loc">Campus location</label>
+                <label htmlFor="signup-merchant-loc">Location</label>
                 <input
                   id="signup-merchant-loc"
                   value={merchantLocation}
@@ -284,7 +301,7 @@ export function AuthPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="signup-merchant-provider">Simulated receiving provider</label>
+                <label htmlFor="signup-merchant-provider">Settlement provider</label>
                 <select
                   id="signup-merchant-provider"
                   value={merchantProviderId}
@@ -300,6 +317,11 @@ export function AuthPage() {
             </>
           )}
 
+          <div className="small muted" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+            <Lock size={14} aria-hidden="true" />
+            <span>Passwordless prototype login — no PINs or passwords required.</span>
+          </div>
+
           {error && (
             <p className="error" role="alert">
               {error}
@@ -309,13 +331,13 @@ export function AuthPage() {
           <div className="actions">
             <button className="btn btn-primary" type="submit" disabled={busy}>
               {busy
-                ? "Creating profile…"
+                ? "Creating account…"
                 : role === "customer"
-                  ? "Continue as demo customer"
-                  : "Open new merchant dashboard"}
+                  ? "Create & sign in as customer"
+                  : "Create & sign in as merchant"}
             </button>
             <Link className="btn" to="/demo">
-              Skip to Quick demo
+              Quick Start
             </Link>
           </div>
         </form>

@@ -42,7 +42,7 @@ export function ReceiptPage() {
   return (
     <div className="page">
       <div className="card card-accent" style={{ maxWidth: 620, margin: "0 auto" }}>
-        <div className="kicker">Demo receipt</div>
+        <div className="kicker">Transaction Receipt</div>
         <h1>Payment {request.status.toLowerCase()}</h1>
         <StatusBadge status={request.status} />
 
@@ -52,7 +52,7 @@ export function ReceiptPage() {
         </div>
         {request.settlementReference && (
           <div className="row">
-            <span>Simulated settlement ref</span>
+            <span>Settlement reference</span>
             <span className="mono small">{request.settlementReference}</span>
           </div>
         )}

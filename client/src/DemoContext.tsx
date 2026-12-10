@@ -3,15 +3,23 @@ import { api } from "./api";
 import type { Locale } from "./i18n";
 import type { DemoPayload } from "./types";
 
-const STORAGE_CUSTOMER_KEY = "unipay_demo_customer_id";
+const STORAGE_SESSION_KEY = "unipay_session_v1";
+
+export interface UserSession {
+  role: "customer" | "merchant";
+  id: string;
+}
 
 interface DemoContextValue {
   data: DemoPayload | null;
   loading: boolean;
   error: string | null;
   locale: Locale;
+  session: UserSession | null;
   setLocale: (locale: Locale) => void;
-  setActiveCustomerId: (id: string) => void;
+  loginAsCustomer: (id: string) => void;
+  loginAsMerchant: (id: string) => void;
+  logout: () => void;
   refresh: () => Promise<void>;
   reset: () => Promise<void>;
   setOutcome: (outcome: "success" | "failure") => Promise<void>;
@@ -29,20 +37,26 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [locale, setLocale] = useState<Locale>("en");
-  const [activeCustomerId, setActiveCustomerIdState] = useState<string | null>(() => {
+  const [session, setSession] = useState<UserSession | null>(() => {
     try {
-      return localStorage.getItem(STORAGE_CUSTOMER_KEY);
+      const saved = localStorage.getItem(STORAGE_SESSION_KEY);
+      if (saved) return JSON.parse(saved) as UserSession;
     } catch {
-      return null;
+      // ignore
     }
+    return { role: "customer", id: "cst_abebe" };
   });
 
-  const setActiveCustomerId = (id: string) => {
-    setActiveCustomerIdState(id);
+  const persistSession = (next: UserSession | null) => {
+    setSession(next);
     try {
-      localStorage.setItem(STORAGE_CUSTOMER_KEY, id);
+      if (next) {
+        localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(next));
+      } else {
+        localStorage.removeItem(STORAGE_SESSION_KEY);
+      }
     } catch {
-      // ignore storage failure
+      // ignore storage errors
     }
   };
 
@@ -52,7 +66,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       const next = await api.demo();
       setRawData(next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load demo");
+      setError(err instanceof Error ? err.message : "Failed to load application data");
     } finally {
       setLoading(false);
     }
@@ -64,13 +78,20 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const data = useMemo<DemoPayload | null>(() => {
     if (!rawData) return null;
-    const selectedCustomer =
-      rawData.customers?.find((c) => c.id === activeCustomerId) ?? rawData.customer;
+    const activeCustomer =
+      session?.role === "customer"
+        ? rawData.customers?.find((c) => c.id === session.id) ?? rawData.customer
+        : rawData.customer;
+    const activeMerchant =
+      session?.role === "merchant"
+        ? rawData.merchants?.find((m) => m.id === session.id) ?? rawData.merchant
+        : rawData.merchant;
     return {
       ...rawData,
-      customer: selectedCustomer,
+      customer: activeCustomer,
+      merchant: activeMerchant,
     };
-  }, [rawData, activeCustomerId]);
+  }, [rawData, session]);
 
   const value = useMemo<DemoContextValue>(
     () => ({
@@ -78,17 +99,15 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       locale,
+      session,
       setLocale,
-      setActiveCustomerId,
+      loginAsCustomer: (id) => persistSession({ role: "customer", id }),
+      loginAsMerchant: (id) => persistSession({ role: "merchant", id }),
+      logout: () => persistSession(null),
       refresh,
       reset: async () => {
         await api.reset();
-        setActiveCustomerIdState(null);
-        try {
-          localStorage.removeItem(STORAGE_CUSTOMER_KEY);
-        } catch {
-          // ignore
-        }
+        persistSession({ role: "customer", id: "cst_abebe" });
         await refresh();
       },
       setOutcome: async (outcome) => {
@@ -100,7 +119,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         await refresh();
       },
     }),
-    [data, loading, error, locale],
+    [data, loading, error, locale, session],
   );
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;

@@ -24,11 +24,11 @@ export function QuickDemoPage() {
 
   return (
     <div className="page">
-      <div className="kicker">Two-minute judge path</div>
-      <h1>Quick-start demonstration</h1>
+      <div className="kicker">Two-minute walkthrough</div>
+      <h1>Quick-Start Guide</h1>
       <p className="lede">
-        No registration required. Test with the preconfigured Jimma University Cafeteria merchant,
-        Abebe Kebede customer, and a seeded 150 ETB sample payment request.
+        Start immediately with Jimma University Cafeteria, Abebe Kebede, and the preloaded 150 ETB
+        sample request — or switch accounts on the Sign In page.
       </p>
       <div className="grid grid-3" style={{ marginTop: 20 }}>
         <article className="card card-accent">
@@ -64,11 +64,11 @@ export function QuickDemoPage() {
           </div>
         </article>
         <article className="card card-accent">
-          <div className="kicker">Step 3 · Simulator</div>
+          <div className="kicker">Step 3 · Sandbox</div>
           <h3>Outcomes &amp; reset</h3>
           <p className="muted small">
-            Configure illustrative fees, toggle failure simulation, test duplicate protection, or
-            reset demo data between judge runs.
+            Adjust illustrative fees, toggle provider decline, test duplicate protection, or reset
+            sandbox data between runs.
           </p>
           <div className="actions">
             <Link className="btn" to="/assisted">
@@ -84,7 +84,7 @@ export function QuickDemoPage() {
         </article>
       </div>
       <div className="card" style={{ marginTop: 20 }}>
-        <h3>Preconfigured demo identities</h3>
+        <h3>Preconfigured accounts</h3>
         <div className="row">
           <span>Customer</span>
           <span>

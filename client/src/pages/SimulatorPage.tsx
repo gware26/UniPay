@@ -72,17 +72,17 @@ export function SimulatorPage() {
   return (
     <div className="page">
       <div className="kicker">Provider simulation environment</div>
-      <h1>Simulated Open Payments &amp; FSP Sandbox</h1>
+      <h1>Provider Sandbox</h1>
       <p className="lede">
-        Configure illustrative fees, provider outcomes, and settlement latency for hackathon
-        demonstrations. All providers below run through <code>{data.adapter.adapterName}</code>.
+        Configure illustrative fees, provider outcomes, and settlement latency. All providers run
+        through <code>{data.adapter.adapterName}</code>.
       </p>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
         <form className="card card-accent" onSubmit={applySettings} noValidate>
           <h3>
             <Settings2 size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            Demo parameters
+            Sandbox parameters
           </h3>
           <div className="field">
             <label>Default provider outcome</label>
@@ -170,12 +170,12 @@ export function SimulatorPage() {
               type="button"
               onClick={() => {
                 void reset().then(() => {
-                  setSavedMsg("Demo data reset to initial state.");
+                  setSavedMsg("Sandbox data reset to initial state.");
                   void loadEvents();
                 });
               }}
             >
-              <RefreshCw size={15} aria-hidden="true" /> Reset demo data
+              <RefreshCw size={15} aria-hidden="true" /> Reset sandbox data
             </button>
           </div>
         </form>

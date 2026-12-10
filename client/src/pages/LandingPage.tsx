@@ -6,12 +6,11 @@ export function LandingPage() {
     <div className="page">
       <section className="hero">
         <div>
-          <div className="kicker">Jimma University campus demo</div>
+          <div className="kicker">Jimma University Campus Pilot</div>
           <h1>One Payment Identity. Multiple Providers.</h1>
           <p className="lede">
             UniPay explores a simpler way for customers and merchants to transact across participating
-            financial service providers — without UniPay ever holding a PIN or moving real money in
-            this prototype.
+            financial service providers — without ever collecting a PIN or moving real funds.
           </p>
           <div className="trust-strip" aria-label="Prototype safeguards">
             <span className="trust-pill">
@@ -20,7 +19,7 @@ export function LandingPage() {
             </span>
             <span className="trust-pill">
               <ShieldCheck size={14} color="#0f766e" aria-hidden="true" />
-              Simulated Provider Sandbox
+              Simulated Provider Rail
             </span>
             <span className="trust-pill">
               <CheckCircle2 size={14} color="#0f766e" aria-hidden="true" />
@@ -37,12 +36,11 @@ export function LandingPage() {
           </div>
         </div>
 
-        <aside className="card card-accent" aria-label="Primary demonstration summary">
-          <div className="kicker">Primary demonstration</div>
+        <aside className="card card-accent" aria-label="Primary scenario summary">
+          <div className="kicker">Featured flow</div>
           <h3>150.00 ETB Cafeteria Lunch</h3>
           <p className="muted small" style={{ marginTop: 0 }}>
-            Simulated interoperability path between a student funding source and a merchant
-            payment identity.
+            Interoperability path between a student funding source and a merchant payment identity.
           </p>
           <div className="row">
             <span>Customer source</span>

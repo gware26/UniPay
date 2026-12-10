@@ -9,7 +9,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import type { Merchant, PaymentRequest, TransactionRecord } from "../types";
 
 export function MerchantPage() {
-  const { data } = useDemo();
+  const { data, session } = useDemo();
   const [params, setParams] = useSearchParams();
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [merchantId, setMerchantId] = useState(params.get("merchant") || data?.merchant.id || "");
@@ -99,12 +99,33 @@ export function MerchantPage() {
     setCopied(true);
   };
 
+  if (!session) {
+    return (
+      <div className="page card card-accent" style={{ maxWidth: 560 }}>
+        <div className="kicker">Merchant workspace</div>
+        <h1>Signed out</h1>
+        <p className="muted">
+          You have logged out. Sign in as a merchant or customer to create payment requests and
+          monitor transactions.
+        </p>
+        <div className="actions">
+          <Link className="btn btn-primary" to="/auth">
+            Sign in / Create account
+          </Link>
+          <Link className="btn" to="/demo">
+            Quick Start
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <div className="kicker">Merchant workspace</div>
       <h1>{merchant?.name ?? "Merchant"}</h1>
       <p className="muted" style={{ margin: 0 }}>
-        Demo payment identity: <span className="mono">{merchant?.paymentPointer}</span> ·{" "}
+        Payment identity: <span className="mono">{merchant?.paymentPointer}</span> ·{" "}
         {merchant?.location}
       </p>
 
@@ -114,11 +135,11 @@ export function MerchantPage() {
           <div className="kpi-value">{pendingRequests.length}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">Simulated paid count</div>
+          <div className="kpi-label">Paid transactions</div>
           <div className="kpi-value">{successfulTxs.length}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">Simulated settled volume</div>
+          <div className="kpi-label">Settled volume</div>
           <div className="kpi-value">{etb(settledVolume)}</div>
         </div>
       </div>

@@ -256,9 +256,9 @@ export function PayPage() {
 
       {step === "source" && (
         <div className="card card-accent">
-          <h3>Select a simulated payment source</h3>
+          <h3>Select payment source</h3>
           <p className="small muted">
-            These options are illustrative. They are not live provider logins.
+            Illustrative provider rails for this prototype. No live bank login is required.
           </p>
           <div className="grid" style={{ marginTop: 12 }} role="radiogroup" aria-label="Payment source">
             {providers.map((p) => {
@@ -273,7 +273,7 @@ export function PayPage() {
                   onClick={() => setSourceId(p.id)}
                 >
                   <div>
-                    <strong>{p.shortName} — Simulated provider</strong>
+                    <strong>{p.shortName}</strong>
                     <div className="small muted">{p.name}</div>
                     <div className="small muted">{p.description}</div>
                   </div>
@@ -423,10 +423,10 @@ export function PayPage() {
       {step === "processing" && (
         <div className="card center" role="status" aria-live="polite">
           <div className="spinner" aria-hidden="true" />
-          <h3>Processing your demo payment…</h3>
+          <h3>Processing payment…</h3>
           <p className="muted" style={{ maxWidth: "44ch" }}>
-            Waiting for the simulated provider adapter to confirm settlement. Success is never
-            shown before confirmation.
+            Waiting for the provider adapter to confirm settlement. Success is never shown before
+            confirmation.
           </p>
         </div>
       )}
@@ -436,8 +436,8 @@ export function PayPage() {
           <div className="center" style={{ padding: "8px 0 18px" }}>
             <StatusBadge status={request.status} />
             <h2 style={{ marginBottom: 4 }}>
-              {request.status === "SUCCEEDED" && "Demo payment succeeded"}
-              {request.status === "FAILED" && "Demo payment failed"}
+              {request.status === "SUCCEEDED" && "Payment succeeded"}
+              {request.status === "FAILED" && "Payment failed"}
               {request.status === "CANCELLED" && "Payment cancelled"}
             </h2>
             {request.failReason && (

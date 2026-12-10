@@ -8,7 +8,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import type { Provider, TransactionRecord } from "../types";
 
 export function CustomerPage() {
-  const { data } = useDemo();
+  const { data, session } = useDemo();
   const navigate = useNavigate();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [txs, setTxs] = useState<TransactionRecord[]>([]);
@@ -43,17 +43,37 @@ export function CustomerPage() {
     );
   }
 
+  if (!session) {
+    return (
+      <div className="page card card-accent" style={{ maxWidth: 560 }}>
+        <div className="kicker">Customer workspace</div>
+        <h1>Signed out</h1>
+        <p className="muted">
+          You have logged out of your customer session. Sign in to access your dashboard, scan QR
+          codes, or view transaction history.
+        </p>
+        <div className="actions">
+          <Link className="btn btn-primary" to="/auth">
+            Sign in / Create account
+          </Link>
+          <Link className="btn" to="/demo">
+            Quick Start
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <div className="kicker">Customer workspace</div>
       <h1>Welcome, {data.customer.name}</h1>
       <p className="muted" style={{ margin: 0 }}>
-        Demo account identity: <span className="mono">{data.customer.paymentPointer}</span> ·{" "}
+        Payment identity: <span className="mono">{data.customer.paymentPointer}</span> ·{" "}
         {data.customer.campus}
       </p>
       <p className="small muted">
-        This is a fictional demonstration account. Providers below are simulated; no real bank
-        balances or credentials are used.
+        Fictional test profile — providers below are simulated and no real balances are used.
       </p>
 
       <div className="actions">
@@ -99,7 +119,7 @@ export function CustomerPage() {
         </form>
 
         <section className="card">
-          <h3>Available demo payment providers</h3>
+          <h3>Available payment providers</h3>
           {providers.map((p) => (
             <div key={p.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--color-border-subtle)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
@@ -120,7 +140,7 @@ export function CustomerPage() {
         <h3>Recent transactions</h3>
         {txs.length === 0 ? (
           <p className="muted">
-            No demo transactions yet. Scan a QR code or open the 150 ETB sample request above.
+            No transactions yet. Scan a QR code or open the 150 ETB sample request above.
           </p>
         ) : (
           <div className="table-wrap">

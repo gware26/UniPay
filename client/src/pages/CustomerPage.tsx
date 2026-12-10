@@ -9,20 +9,27 @@ import { StatusBadge } from "../components/StatusBadge";
 import type { Provider, TransactionRecord } from "../types";
 
 export function CustomerPage() {
-  const { data, session, loginAsCustomer, refresh } = useDemo();
+  const { data, refresh } = useDemo();
   const navigate = useNavigate();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [txs, setTxs] = useState<TransactionRecord[]>([]);
+  const [txError, setTxError] = useState<string | null>(null);
   const [manual, setManual] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void api.providers().then(setProviders);
+    void api.providers().then(setProviders).catch(() => undefined);
   }, []);
 
   useEffect(() => {
     if (!data) return;
-    void api.customerTx(data.customer.id).then(setTxs);
+    setTxError(null);
+    void api
+      .customerTx(data.customer.id)
+      .then(setTxs)
+      .catch((err: unknown) => {
+        setTxError(err instanceof Error ? err.message : "Could not load transactions.");
+      });
   }, [data]);
 
   const openRequest = (e: FormEvent) => {
@@ -36,53 +43,6 @@ export function CustomerPage() {
   };
 
   if (!data) return <PageSkeleton rows={2} />;
-
-  if (!session) {
-    return (
-      <div className="page card" style={{ maxWidth: 480 }}>
-        <div className="kicker">Customer Wallet</div>
-        <h1>Sign in</h1>
-        <p className="muted">Enter your customer account to scan QR codes and send payments.</p>
-        <div className="actions">
-          <Link className="btn btn-primary" to="/login?next=/customer">
-            Sign in / Create account
-          </Link>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => void loginAsCustomer(data.customer.id)}
-          >
-            Enter as {data.customer.name}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (session.role !== "customer") {
-    return (
-      <div className="page card" style={{ maxWidth: 500 }}>
-        <div className="kicker">Role Switch</div>
-        <h1>Signed in as Merchant</h1>
-        <p className="muted">
-          You are currently viewing UniPay as <strong>{data.merchant.name}</strong>. Switch to
-          your customer wallet to make payments.
-        </p>
-        <div className="actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => loginAsCustomer(data.customer.id)}
-          >
-            Switch to {data.customer.name}
-          </button>
-          <Link className="btn" to="/merchant">
-            Back to Merchant POS
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="page" style={{ maxWidth: 900 }}>
@@ -215,7 +175,11 @@ export function CustomerPage() {
             <History size={14} aria-hidden="true" /> View All
           </Link>
         </div>
-        {txs.length === 0 ? (
+        {txError ? (
+          <div className="alert-box alert-error" role="alert">
+            {txError}
+          </div>
+        ) : txs.length === 0 ? (
           <p className="muted small" style={{ margin: 0 }}>
             No payments yet. Tap <strong>Pay 150 ETB Sample</strong> above to test a payment.
           </p>

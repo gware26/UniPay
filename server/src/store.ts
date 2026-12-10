@@ -33,8 +33,23 @@ export class JsonStore {
         return seed;
       }
       const parsed = JSON.parse(readFileSync(DATA_FILE, "utf8")) as StoreData;
-      parsed.demoConfig.feeEtb = this.feeEtb;
-      parsed.demoConfig.processDelayMs = this.processDelayMs;
+      if (!parsed.demoConfig) {
+        parsed.demoConfig = {
+          feeEtb: this.feeEtb,
+          processDelayMs: this.processDelayMs,
+          defaultOutcome: "success",
+        };
+      } else {
+        if (typeof parsed.demoConfig.feeEtb !== "number" || !Number.isFinite(parsed.demoConfig.feeEtb)) {
+          parsed.demoConfig.feeEtb = this.feeEtb;
+        }
+        if (
+          typeof parsed.demoConfig.processDelayMs !== "number" ||
+          !Number.isFinite(parsed.demoConfig.processDelayMs)
+        ) {
+          parsed.demoConfig.processDelayMs = this.processDelayMs;
+        }
+      }
       if (!Array.isArray(parsed.events)) {
         parsed.events = [];
       }

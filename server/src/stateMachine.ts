@@ -1,18 +1,19 @@
 import type { PaymentState } from "./types.js";
 
 const TRANSITIONS: Record<PaymentState, PaymentState[]> = {
-  CREATED: ["RESOLVED", "CANCELLED"],
-  RESOLVED: ["QUOTED", "CANCELLED"],
-  QUOTED: ["AWAITING_AUTHORIZATION", "CANCELLED"],
-  AWAITING_AUTHORIZATION: ["AUTHORIZED", "CANCELLED"],
+  CREATED: ["RESOLVED", "CANCELLED", "EXPIRED"],
+  RESOLVED: ["QUOTED", "CANCELLED", "EXPIRED"],
+  QUOTED: ["AWAITING_AUTHORIZATION", "CANCELLED", "EXPIRED"],
+  AWAITING_AUTHORIZATION: ["AUTHORIZED", "CANCELLED", "EXPIRED"],
   AUTHORIZED: ["PROCESSING"],
   PROCESSING: ["SUCCEEDED", "FAILED"],
   SUCCEEDED: [],
   FAILED: [],
   CANCELLED: [],
+  EXPIRED: [],
 };
 
-const TERMINAL: PaymentState[] = ["SUCCEEDED", "FAILED", "CANCELLED"];
+const TERMINAL: PaymentState[] = ["SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED"];
 
 export function canTransition(from: PaymentState, to: PaymentState): boolean {
   return TRANSITIONS[from].includes(to);

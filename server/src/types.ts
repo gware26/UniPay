@@ -8,6 +8,7 @@ export const PAYMENT_STATES = [
   "SUCCEEDED",
   "FAILED",
   "CANCELLED",
+  "EXPIRED",
 ] as const;
 
 export type PaymentState = (typeof PAYMENT_STATES)[number];
@@ -39,6 +40,7 @@ export interface Merchant {
   paymentPointer: string;
   destinationProviderId: string;
   simulatedBalanceEtb: number;
+  verificationStatus?: MerchantVerificationStatus;
 }
 
 export interface Customer {
@@ -157,6 +159,7 @@ export interface SimulatedEvent {
     | "incoming_payment.completed"
     | "outgoing_payment.failed"
     | "payment_request.cancelled"
+    | "payment_request.expired"
     | "payment.duplicate_blocked"
     | "transaction.reconciled"
     | "auth.session";

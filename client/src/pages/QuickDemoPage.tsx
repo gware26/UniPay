@@ -7,7 +7,8 @@ import { useDemo } from "../DemoContext";
 export function QuickDemoPage() {
   const { data, loading, error, loginDemo, reset } = useDemo();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState<"customer" | "merchant" | null>(null);
+  const [busy, setBusy] = useState<"customer" | "merchant" | "reset" | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   if (loading) return <PageSkeleton rows={2} />;
   if (error || !data) {
@@ -22,9 +23,24 @@ export function QuickDemoPage() {
 
   const enter = async (role: "customer" | "merchant") => {
     setBusy(role);
+    setActionError(null);
     try {
       await loginDemo(role);
       navigate(role === "merchant" ? "/merchant" : "/customer");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not sign in to demo account.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleReset = async () => {
+    setBusy("reset");
+    setActionError(null);
+    try {
+      await reset();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not reset demo data.");
     } finally {
       setBusy(null);
     }
@@ -35,6 +51,12 @@ export function QuickDemoPage() {
       <div className="kicker">Evaluator Access</div>
       <h1>Explore UniPay Demo</h1>
       <p className="lede">Launch either seeded role immediately or reset sandbox balances between runs.</p>
+
+      {actionError && (
+        <div className="alert-box alert-error" role="alert" style={{ marginTop: 14 }}>
+          {actionError}
+        </div>
+      )}
 
       <div className="grid grid-2" style={{ marginTop: 22 }}>
         <article className="card">
@@ -88,7 +110,7 @@ export function QuickDemoPage() {
           <Link className="btn" to="/simulator">
             <Sliders size={15} aria-hidden="true" /> Sandbox Controls
           </Link>
-          <button type="button" className="btn" onClick={() => void reset()}>
+          <button type="button" className="btn" disabled={busy !== null} onClick={() => void handleReset()}>
             <RotateCcw size={15} aria-hidden="true" /> Reset All Data
           </button>
         </div>

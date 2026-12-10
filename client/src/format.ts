@@ -22,6 +22,7 @@ export function statusLabel(status: PaymentState | TransactionRecordStatus): str
     SUCCEEDED: "Paid",
     FAILED: "Failed",
     CANCELLED: "Cancelled",
+    EXPIRED: "Expired",
   };
   return map[status] ?? status;
 }
@@ -30,7 +31,7 @@ export type TransactionRecordStatus = "SUCCEEDED" | "FAILED" | "CANCELLED";
 
 export function statusTone(status: string): "ok" | "warn" | "bad" | "muted" {
   if (status === "SUCCEEDED") return "ok";
-  if (status === "FAILED") return "bad";
+  if (status === "FAILED" || status === "EXPIRED") return "bad";
   if (status === "CANCELLED") return "muted";
   if (status === "PROCESSING" || status === "AWAITING_AUTHORIZATION" || status === "QUOTED") return "warn";
   return "muted";

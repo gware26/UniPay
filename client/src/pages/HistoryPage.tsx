@@ -12,16 +12,30 @@ export function HistoryPage() {
   const { data } = useDemo();
   const [txs, setTxs] = useState<TransactionRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"ALL" | "SUCCEEDED" | "FAILED" | "CANCELLED">("ALL");
 
   useEffect(() => {
     if (!data) return;
-    setLoading(true);
+    let cancelled = false;
+    setError(null);
     void api
       .customerTx(data.customer.id)
-      .then(setTxs)
-      .finally(() => setLoading(false));
-  }, [data]);
+      .then((list) => {
+        if (!cancelled) setTxs(list);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load transaction history.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [data?.customer.id]);
 
   if (!data || loading) {
     return <PageSkeleton rows={2} />;
@@ -59,7 +73,11 @@ export function HistoryPage() {
       </div>
 
       <div className="card">
-        {filtered.length === 0 ? (
+        {error ? (
+          <div className="alert-box alert-error" role="alert">
+            {error}
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="card-subtle" style={{ textAlign: "center", padding: 28 }}>
             <ReceiptText size={26} color="#64748B" aria-hidden="true" />
             <p className="muted small" style={{ margin: "10px 0 0" }}>

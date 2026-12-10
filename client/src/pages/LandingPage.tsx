@@ -8,12 +8,16 @@ export function LandingPage() {
   const { loginDemo } = useDemo();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<"customer" | "merchant" | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const enterDemo = async (role: "customer" | "merchant") => {
     setBusy(role);
+    setError(null);
     try {
       await loginDemo(role);
       navigate(role === "merchant" ? "/merchant" : "/customer");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not enter demo workspace.");
     } finally {
       setBusy(null);
     }
@@ -34,6 +38,11 @@ export function LandingPage() {
         </div>
 
         {/* Two Clear Entry Points */}
+        {error && (
+          <div className="alert-box alert-error" role="alert" style={{ marginTop: 18 }}>
+            {error}
+          </div>
+        )}
         <div className="grid grid-2" style={{ marginTop: 32, position: "relative", zIndex: 1 }}>
           <article className="card" style={{ display: "grid", gap: 14, alignContent: "space-between" }}>
             <div>

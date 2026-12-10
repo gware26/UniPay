@@ -28,14 +28,29 @@ function bearerToken(req: express.Request): string | undefined {
   return header.slice(7).trim();
 }
 
-function assertRoleIfToken(req: express.Request, role: "customer" | "merchant") {
+function requireAuth(req: express.Request) {
+  const token = bearerToken(req);
+  if (!token) {
+    throw new HttpError(401, "Authentication required. Please sign in.");
+  }
+  const user = auth.fromToken(token);
+  if (!user) throw new HttpError(401, "Session expired or invalid. Please sign in again.");
+  return user;
+}
+
+function requireRole(req: express.Request, role: "customer" | "merchant") {
+  const user = requireAuth(req);
+  if (user.role !== role) {
+    throw new HttpError(403, `Forbidden: ${role} account required for this action.`);
+  }
+  return user;
+}
+
+function optionalAuth(req: express.Request) {
   const token = bearerToken(req);
   if (!token) return null;
   const user = auth.fromToken(token);
   if (!user) throw new HttpError(401, "Session expired or invalid. Please sign in again.");
-  if (user.role !== role) {
-    throw new HttpError(403, `Forbidden: ${role} account required for this action.`);
-  }
   return user;
 }
 
@@ -170,7 +185,9 @@ app.get("/api/auth/me", (req, res, next) => {
 });
 
 app.post("/api/auth/logout", (req, res) => {
-  const actor = typeof req.body?.id === "string" ? req.body.id : "session";
+  const token = bearerToken(req);
+  const user = token ? auth.fromToken(token) : null;
+  const actor = user?.profileId ?? "session";
   payments.notifications.emit("auth.session", actor, "User signed out of prototype session.");
   store.persist();
   res.json({ ok: true });
@@ -210,12 +227,13 @@ app.get("/api/merchants", (_req, res) => {
 
 app.post("/api/merchants", (req, res, next) => {
   try {
+    requireRole(req, "merchant");
     const body = z
       .object({
-        name: z.string().min(2).max(80),
-        category: z.string().max(60).optional(),
-        location: z.string().min(2).max(120),
-        paymentPointer: z.string().max(100).optional(),
+        name: z.string().trim().min(2).max(80),
+        category: z.string().trim().max(60).optional(),
+        location: z.string().trim().min(2).max(120),
+        paymentPointer: z.string().trim().max(100).optional(),
         destinationProviderId: z.string().min(1),
       })
       .parse(req.body);
@@ -235,7 +253,10 @@ app.get("/api/merchants/:id", (req, res, next) => {
 
 app.get("/api/merchants/:id/summary", (req, res, next) => {
   try {
-    assertRoleIfToken(req, "merchant");
+    const user = requireRole(req, "merchant");
+    if (user.profileId !== req.params.id) {
+      throw new HttpError(403, "Forbidden: you can only view your own merchant summary.");
+    }
     res.json(payments.merchantSummary(req.params.id));
   } catch (err) {
     next(err);
@@ -244,7 +265,10 @@ app.get("/api/merchants/:id/summary", (req, res, next) => {
 
 app.get("/api/merchants/:id/transactions", (req, res, next) => {
   try {
-    assertRoleIfToken(req, "merchant");
+    const user = requireRole(req, "merchant");
+    if (user.profileId !== req.params.id) {
+      throw new HttpError(403, "Forbidden: you can only view your own merchant transactions.");
+    }
     const query = z
       .object({
         providerId: z.string().optional(),
@@ -264,6 +288,10 @@ app.get("/api/merchants/:id/transactions", (req, res, next) => {
 
 app.get("/api/merchants/:id/payment-requests", (req, res, next) => {
   try {
+    const user = requireRole(req, "merchant");
+    if (user.profileId !== req.params.id) {
+      throw new HttpError(403, "Forbidden: you can only view your own payment requests.");
+    }
     const base = requestBaseUrl(req);
     res.json(payments.merchantRequests(req.params.id).map((r) => payments.hydrate(r, base)));
   } catch (err) {
@@ -273,6 +301,11 @@ app.get("/api/merchants/:id/payment-requests", (req, res, next) => {
 
 app.post("/api/transactions/:id/reconcile", (req, res, next) => {
   try {
+    const user = requireRole(req, "merchant");
+    const existing = payments.transaction(req.params.id);
+    if (existing.merchantId !== user.profileId) {
+      throw new HttpError(403, "Forbidden: you can only reconcile your own merchant transactions.");
+    }
     const body = z
       .object({
         reconciled: z.boolean().optional(),
@@ -291,10 +324,11 @@ app.get("/api/customers", (_req, res) => {
 
 app.post("/api/customers", (req, res, next) => {
   try {
+    requireRole(req, "customer");
     const body = z
       .object({
-        name: z.string().min(2).max(80),
-        campus: z.string().min(2).max(120),
+        name: z.string().trim().min(2).max(80),
+        campus: z.string().trim().min(2).max(120),
         defaultProviderId: z.string().min(1),
       })
       .parse(req.body);
@@ -314,7 +348,10 @@ app.get("/api/customers/:id", (req, res, next) => {
 
 app.get("/api/customers/:id/transactions", (req, res, next) => {
   try {
-    assertRoleIfToken(req, "customer");
+    const user = requireRole(req, "customer");
+    if (user.profileId !== req.params.id) {
+      throw new HttpError(403, "Forbidden: you can only view your own transactions.");
+    }
     res.json(payments.customerTransactions(req.params.id));
   } catch (err) {
     next(err);
@@ -323,15 +360,18 @@ app.get("/api/customers/:id/transactions", (req, res, next) => {
 
 app.post("/api/payment-requests", (req, res, next) => {
   try {
-    assertRoleIfToken(req, "merchant");
+    const user = requireRole(req, "merchant");
     const body = z
       .object({
         merchantId: z.string().min(1),
-        amountEtb: z.number().positive(),
-        description: z.string().min(1).max(120),
-        merchantReference: z.string().max(40).optional(),
+        amountEtb: z.number().min(0.01, "Amount must be at least 0.01 ETB").max(1000000),
+        description: z.string().trim().min(1, "Description cannot be empty").max(120),
+        merchantReference: z.string().trim().max(40).optional(),
       })
       .parse(req.body);
+    if (body.merchantId !== user.profileId) {
+      throw new HttpError(403, "Forbidden: cannot create payment requests for another merchant.");
+    }
     const base = requestBaseUrl(req);
     const created = payments.createPaymentRequest({ ...body, publicAppUrlOverride: base });
     res.status(201).json(payments.hydrate(created, base));
@@ -342,7 +382,20 @@ app.post("/api/payment-requests", (req, res, next) => {
 
 app.get("/api/payment-requests/:id", (req, res, next) => {
   try {
-    res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
+    const found = payments.paymentRequest(req.params.id);
+    const caller = optionalAuth(req);
+    if (caller?.role === "merchant" && caller.profileId !== found.merchantId && found.id !== SEEDED_IDS.sampleRequest) {
+      throw new HttpError(403, "Forbidden: this request belongs to another merchant.");
+    }
+    if (
+      caller?.role === "customer" &&
+      found.customerId &&
+      found.customerId !== caller.profileId &&
+      found.id !== SEEDED_IDS.sampleRequest
+    ) {
+      throw new HttpError(403, "Forbidden: this payment request belongs to another customer.");
+    }
+    res.json(payments.hydrate(found, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -350,7 +403,16 @@ app.get("/api/payment-requests/:id", (req, res, next) => {
 
 app.get("/api/receipts/:id", (req, res, next) => {
   try {
-    res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
+    const found = payments.paymentRequest(req.params.id);
+    if (found.id !== SEEDED_IDS.sampleRequest) {
+      const user = requireAuth(req);
+      const isOwningMerchant = user.role === "merchant" && found.merchantId === user.profileId;
+      const isOwningCustomer = user.role === "customer" && found.customerId === user.profileId;
+      if (!isOwningMerchant && !isOwningCustomer) {
+        throw new HttpError(403, "Forbidden: you do not have access to this receipt.");
+      }
+    }
+    res.json(payments.hydrate(found, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -358,8 +420,11 @@ app.get("/api/receipts/:id", (req, res, next) => {
 
 app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
   try {
-    assertRoleIfToken(req, "customer");
+    const user = requireRole(req, "customer");
     const body = z.object({ customerId: z.string().min(1) }).parse(req.body);
+    if (body.customerId !== user.profileId) {
+      throw new HttpError(403, "Forbidden: customerId does not match active session.");
+    }
     const resolved = payments.resolve(req.params.id, body.customerId);
     res.json(payments.hydrate(resolved, requestBaseUrl(req)));
   } catch (err) {
@@ -369,13 +434,16 @@ app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
 
 app.post("/api/payment-requests/:id/quote", (req, res, next) => {
   try {
-    assertRoleIfToken(req, "customer");
+    const user = requireRole(req, "customer");
     const body = z
       .object({
         customerId: z.string().min(1),
         sourceProviderId: z.string().min(1),
       })
       .parse(req.body);
+    if (body.customerId !== user.profileId) {
+      throw new HttpError(403, "Forbidden: customerId does not match active session.");
+    }
     payments.quote(req.params.id, body.sourceProviderId, body.customerId);
     res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
   } catch (err) {
@@ -385,9 +453,18 @@ app.post("/api/payment-requests/:id/quote", (req, res, next) => {
 
 app.post("/api/payment-requests/:id/cancel", (req, res, next) => {
   try {
+    const user = requireRole(req, "customer");
     const body = z.object({ customerId: z.string().optional() }).optional().parse(req.body);
+    const targetCustomerId = body?.customerId ?? user.profileId;
+    if (targetCustomerId !== user.profileId) {
+      throw new HttpError(403, "Forbidden: customerId does not match active session.");
+    }
+    const existing = payments.paymentRequest(req.params.id);
+    if (existing.customerId && existing.customerId !== user.profileId) {
+      throw new HttpError(403, "Forbidden: cannot cancel another customer's payment request.");
+    }
     res.json(
-      payments.hydrate(payments.cancel(req.params.id, body?.customerId), requestBaseUrl(req)),
+      payments.hydrate(payments.cancel(req.params.id, targetCustomerId), requestBaseUrl(req)),
     );
   } catch (err) {
     next(err);
@@ -396,7 +473,7 @@ app.post("/api/payment-requests/:id/cancel", (req, res, next) => {
 
 app.post("/api/payments/:id/authorize", async (req, res, next) => {
   try {
-    assertRoleIfToken(req, "customer");
+    const user = requireRole(req, "customer");
     const body = z
       .object({
         customerId: z.string().min(1),
@@ -405,6 +482,10 @@ app.post("/api/payments/:id/authorize", async (req, res, next) => {
         autoProcess: z.boolean().optional(),
       })
       .parse(req.body);
+
+    if (body.customerId !== user.profileId) {
+      throw new HttpError(403, "Forbidden: customerId does not match active session.");
+    }
 
     const base = requestBaseUrl(req);
     if (body.autoProcess === false) {
@@ -432,6 +513,11 @@ app.post("/api/payments/:id/authorize", async (req, res, next) => {
 
 app.post("/api/payments/:id/process", async (req, res, next) => {
   try {
+    const user = requireRole(req, "customer");
+    const existing = payments.paymentRequest(req.params.id);
+    if (existing.customerId && existing.customerId !== user.profileId) {
+      throw new HttpError(403, "Forbidden: cannot process another customer's payment.");
+    }
     const result = await payments.processAuthorized(req.params.id);
     res.json(payments.hydrate(result, requestBaseUrl(req)));
   } catch (err) {
@@ -441,7 +527,15 @@ app.post("/api/payments/:id/process", async (req, res, next) => {
 
 app.get("/api/payments/:id/status", (req, res, next) => {
   try {
-    res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
+    const found = payments.paymentRequest(req.params.id);
+    const caller = optionalAuth(req);
+    if (caller?.role === "merchant" && caller.profileId !== found.merchantId) {
+      throw new HttpError(403, "Forbidden: this request belongs to another merchant.");
+    }
+    if (caller?.role === "customer" && found.customerId && found.customerId !== caller.profileId) {
+      throw new HttpError(403, "Forbidden: this request belongs to another customer.");
+    }
+    res.json(payments.hydrate(found, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }

@@ -53,7 +53,8 @@ export function PayPage() {
         if (
           resolved.status === "SUCCEEDED" ||
           resolved.status === "FAILED" ||
-          resolved.status === "CANCELLED"
+          resolved.status === "CANCELLED" ||
+          resolved.status === "EXPIRED"
         ) {
           setStep("result");
         } else if (resolved.status === "PROCESSING") {
@@ -70,7 +71,7 @@ export function PayPage() {
   }, [id, data?.customer.id, isCustomer]);
 
   useEffect(() => {
-    if (step !== "processing" || !request) return;
+    if (step !== "processing" || !request || busy) return;
     const timer = setInterval(() => {
       void api
         .status(request.id)
@@ -78,7 +79,8 @@ export function PayPage() {
           if (
             latest.status === "SUCCEEDED" ||
             latest.status === "FAILED" ||
-            latest.status === "CANCELLED"
+            latest.status === "CANCELLED" ||
+            latest.status === "EXPIRED"
           ) {
             setRequest(latest);
             setStep("result");
@@ -88,7 +90,7 @@ export function PayPage() {
         .catch(() => undefined);
     }, 600);
     return () => clearInterval(timer);
-  }, [step, request?.id]);
+  }, [step, request?.id, busy]);
 
   const quote = async () => {
     if (!request || !data) return;
@@ -117,6 +119,7 @@ export function PayPage() {
         });
         setRequest(cancelled);
         setStep("result");
+        await refresh();
         return;
       }
 
@@ -394,6 +397,7 @@ export function PayPage() {
               {request.status === "SUCCEEDED" && "Payment Confirmed"}
               {request.status === "FAILED" && "Payment Failed"}
               {request.status === "CANCELLED" && "Payment Cancelled"}
+              {request.status === "EXPIRED" && "Payment Request Expired"}
             </h2>
             {request.failReason && (
               <div className="alert-box alert-error" role="alert" style={{ marginTop: 12, textAlign: "left" }}>

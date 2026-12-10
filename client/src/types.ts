@@ -7,7 +7,8 @@ export type PaymentState =
   | "PROCESSING"
   | "SUCCEEDED"
   | "FAILED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "EXPIRED";
 
 export interface Amount {
   value: string;

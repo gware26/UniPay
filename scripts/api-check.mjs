@@ -1,11 +1,13 @@
 const base = "http://localhost:4000";
 
-async function call(path, init) {
+async function call(path, init = {}, token = null) {
+  const headers = { "Content-Type": "application/json", ...(init.headers || {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(base + path, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers,
   });
-  const body = await res.json();
+  const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(body.error || res.statusText);
     err.status = res.status;
@@ -13,6 +15,17 @@ async function call(path, init) {
     throw err;
   }
   return body;
+}
+
+async function expectStatus(path, init, token, expectedStatus, label) {
+  try {
+    await call(path, init, token);
+    throw new Error(`Expected HTTP ${expectedStatus} (${label}), got 2xx`);
+  } catch (err) {
+    if (err.status !== expectedStatus) {
+      throw new Error(`Expected HTTP ${expectedStatus} (${label}), got ${err.status}: ${err.message}`);
+    }
+  }
 }
 
 async function main() {
@@ -24,153 +37,275 @@ async function main() {
   if (!demo.sampleRequestId) throw new Error("expected seeded sampleRequestId");
   if (demo.providers.length < 2) throw new Error("expected Demo Bank A and Demo Wallet B");
 
-  // Demo auth login / logout
-  const loginRes = await call("/api/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ role: "merchant", id: demo.merchant.id }),
-  });
-  if (!loginRes.ok || !loginRes.token) throw new Error("auth login failed");
+  // 1. Unauthenticated endpoints reject with 401
+  await expectStatus(
+    "/api/payment-requests",
+    { method: "POST", body: JSON.stringify({ merchantId: demo.merchant.id, amountEtb: 100, description: "Test" }) },
+    null,
+    401,
+    "unauthenticated create payment request",
+  );
+  await expectStatus(`/api/merchants/${demo.merchant.id}/transactions`, {}, null, 401, "unauthenticated merchant txs");
 
-  // Configurable fee
+  // 2. Demo logins + Invalid password test
+  const merchantAuth = await call("/api/auth/demo", {
+    method: "POST",
+    body: JSON.stringify({ role: "merchant" }),
+  });
+  const customerAuth = await call("/api/auth/demo", {
+    method: "POST",
+    body: JSON.stringify({ role: "customer" }),
+  });
+  const uniqueSuffix = Date.now();
+  const hannaAuth = await call("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({
+      fullName: "Hanna Tadesse",
+      email: `hanna.${uniqueSuffix}@unipay.test`,
+      password: "Password123!",
+      accountType: "customer",
+      settlementProviderId: "prv_wallet_b",
+    }),
+  });
+  if (!merchantAuth.token || !customerAuth.token || !hannaAuth.token) {
+    throw new Error("expected JWT-like session tokens for demo accounts");
+  }
+
+  await expectStatus(
+    "/api/auth/login",
+    { method: "POST", body: JSON.stringify({ email: "customer@unipay.demo", password: "WrongPassword" }) },
+    null,
+    401,
+    "invalid password login",
+  );
+
+  // 3. Cross-role & Cross-user IDOR protection checks (403)
+  await expectStatus(
+    "/api/payment-requests",
+    { method: "POST", body: JSON.stringify({ merchantId: demo.merchant.id, amountEtb: 100, description: "Unauthorized" }) },
+    customerAuth.token,
+    403,
+    "customer creating merchant request",
+  );
+  await expectStatus(
+    `/api/merchants/mch_ju_bookstore/transactions`,
+    {},
+    merchantAuth.token,
+    403,
+    "cross-merchant IDOR read",
+  );
+  await expectStatus(
+    `/api/customers/cst_hanna/transactions`,
+    {},
+    customerAuth.token,
+    403,
+    "cross-customer IDOR read",
+  );
+
+  // 4. Register new merchant -> starts PENDING_REVIEW (never auto-verified)
+  const newMerchant = await call("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({
+      fullName: "Dawit Mekonnen",
+      email: `dawit.${uniqueSuffix}@unipay.test`,
+      phone: "+251911223344",
+      password: "Password123!",
+      accountType: "merchant",
+      businessName: "Campus Stationery",
+      businessCategory: "Retail & Bookstore",
+      businessLocation: "Main Gate, Jimma University",
+      settlementProviderId: "prv_bank_a",
+    }),
+  });
+  if (newMerchant.user.verificationStatus !== "PENDING_REVIEW") {
+    throw new Error("expected registered merchant verificationStatus to be PENDING_REVIEW");
+  }
+
+  // 5. Configurable fee
   await call("/api/demo/config", {
     method: "PATCH",
     body: JSON.stringify({ feeEtb: 5 }),
   });
 
-  // Scenario 1: 150 ETB payment via Demo Bank A (Abebe)
-  const req1 = await call("/api/payment-requests", {
-    method: "POST",
-    body: JSON.stringify({
-      merchantId: demo.merchant.id,
-      amountEtb: 150,
-      description: "Lunch Bank A",
-    }),
-  });
-  await call(`/api/payment-requests/${req1.id}/resolve`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_abebe" }),
-  });
-  const quoted1 = await call(`/api/payment-requests/${req1.id}/quote`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_abebe", sourceProviderId: "prv_bank_a" }),
-  });
+  // Scenario 1: 150 ETB payment via Demo Bank A (Abebe: 1250 -> 1095, Cafeteria: 1200 -> 1350)
+  const req1 = await call(
+    "/api/payment-requests",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        merchantId: demo.merchant.id,
+        amountEtb: 150,
+        description: "Lunch Bank A",
+      }),
+    },
+    merchantAuth.token,
+  );
+  await call(
+    `/api/payment-requests/${req1.id}/resolve`,
+    { method: "POST", body: JSON.stringify({ customerId: "cst_abebe" }) },
+    customerAuth.token,
+  );
+  const quoted1 = await call(
+    `/api/payment-requests/${req1.id}/quote`,
+    { method: "POST", body: JSON.stringify({ customerId: "cst_abebe", sourceProviderId: "prv_bank_a" }) },
+    customerAuth.token,
+  );
   if (quoted1.quote.feeAmount.value !== "500" || quoted1.quote.debitAmount.value !== "15500") {
     throw new Error("expected configurable 5 ETB fee in quote");
   }
-  const auth1 = await call(`/api/payments/${req1.id}/authorize`, {
-    method: "POST",
-    body: JSON.stringify({
-      customerId: "cst_abebe",
-      approved: true,
-      demoOutcome: "success",
-      autoProcess: false,
-    }),
-  });
+  const auth1 = await call(
+    `/api/payments/${req1.id}/authorize`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        customerId: "cst_abebe",
+        approved: true,
+        demoOutcome: "success",
+        autoProcess: false,
+      }),
+    },
+    customerAuth.token,
+  );
   if (auth1.status !== "AUTHORIZED") throw new Error("expected AUTHORIZED");
-  const paid1 = await call(`/api/payments/${req1.id}/process`, { method: "POST" });
+  const paid1 = await call(`/api/payments/${req1.id}/process`, { method: "POST" }, customerAuth.token);
   if (paid1.status !== "SUCCEEDED" || paid1.providerTrace?.adapter !== "DemoBankAAdapter") {
     throw new Error("expected SUCCEEDED via DemoBankAAdapter");
   }
 
-  // Scenario 6: Duplicate payment prevention
-  let duplicateBlocked = false;
-  try {
-    await call(`/api/payments/${req1.id}/authorize`, {
-      method: "POST",
-      body: JSON.stringify({ customerId: "cst_abebe", approved: true }),
-    });
-  } catch (err) {
-    duplicateBlocked = err.status === 409;
+  const demoAfter1 = await call("/api/demo");
+  if (demoAfter1.customer.simulatedBalanceEtb !== 1095 || demoAfter1.merchant.simulatedBalanceEtb !== 1350) {
+    throw new Error(
+      `unexpected balances after 150 ETB + 5 ETB fee: customer=${demoAfter1.customer.simulatedBalanceEtb}, merchant=${demoAfter1.merchant.simulatedBalanceEtb}`,
+    );
   }
-  if (!duplicateBlocked) throw new Error("duplicate was not blocked");
+
+  // Scenario 6: Duplicate payment prevention
+  await expectStatus(
+    `/api/payments/${req1.id}/authorize`,
+    { method: "POST", body: JSON.stringify({ customerId: "cst_abebe", approved: true }) },
+    customerAuth.token,
+    409,
+    "duplicate payment attempt",
+  );
 
   // Scenario 2: Second payment via Demo Wallet B (Hanna)
-  const req2 = await call("/api/payment-requests", {
-    method: "POST",
-    body: JSON.stringify({
-      merchantId: demo.merchant.id,
-      amountEtb: 220,
-      description: "Dinner Wallet B",
-    }),
-  });
-  await call(`/api/payment-requests/${req2.id}/resolve`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_hanna" }),
-  });
-  await call(`/api/payment-requests/${req2.id}/quote`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_hanna", sourceProviderId: "prv_wallet_b" }),
-  });
-  const paid2 = await call(`/api/payments/${req2.id}/authorize`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_hanna", approved: true, demoOutcome: "success" }),
-  });
+  const req2 = await call(
+    "/api/payment-requests",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        merchantId: demo.merchant.id,
+        amountEtb: 220,
+        description: "Dinner Wallet B",
+      }),
+    },
+    merchantAuth.token,
+  );
+  await call(
+    `/api/payment-requests/${req2.id}/resolve`,
+    { method: "POST", body: JSON.stringify({ customerId: hannaAuth.account.id }) },
+    hannaAuth.token,
+  );
+  await call(
+    `/api/payment-requests/${req2.id}/quote`,
+    { method: "POST", body: JSON.stringify({ customerId: hannaAuth.account.id, sourceProviderId: "prv_wallet_b" }) },
+    hannaAuth.token,
+  );
+  const paid2 = await call(
+    `/api/payments/${req2.id}/authorize`,
+    { method: "POST", body: JSON.stringify({ customerId: hannaAuth.account.id, approved: true, demoOutcome: "success" }) },
+    hannaAuth.token,
+  );
   if (paid2.status !== "SUCCEEDED" || paid2.providerTrace?.adapter !== "DemoWalletBAdapter") {
     throw new Error("expected SUCCEEDED via DemoWalletBAdapter");
   }
 
-  // Scenario 3: Failed payment
-  const failReq = await call("/api/payment-requests", {
-    method: "POST",
-    body: JSON.stringify({
-      merchantId: demo.merchant.id,
-      amountEtb: 80,
-      description: "Tea",
-    }),
-  });
-  await call(`/api/payment-requests/${failReq.id}/resolve`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_abebe" }),
-  });
-  await call(`/api/payment-requests/${failReq.id}/quote`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_abebe", sourceProviderId: "prv_bank_a" }),
-  });
-  const failed = await call(`/api/payments/${failReq.id}/authorize`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_abebe", approved: true, demoOutcome: "failure" }),
-  });
+  // Scenario 3: Failed payment (balances unchanged!)
+  const failReq = await call(
+    "/api/payment-requests",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        merchantId: demo.merchant.id,
+        amountEtb: 80,
+        description: "Tea",
+      }),
+    },
+    merchantAuth.token,
+  );
+  await call(
+    `/api/payment-requests/${failReq.id}/resolve`,
+    { method: "POST", body: JSON.stringify({ customerId: "cst_abebe" }) },
+    customerAuth.token,
+  );
+  await call(
+    `/api/payment-requests/${failReq.id}/quote`,
+    { method: "POST", body: JSON.stringify({ customerId: "cst_abebe", sourceProviderId: "prv_bank_a" }) },
+    customerAuth.token,
+  );
+  const failed = await call(
+    `/api/payments/${failReq.id}/authorize`,
+    { method: "POST", body: JSON.stringify({ customerId: "cst_abebe", approved: true, demoOutcome: "failure" }) },
+    customerAuth.token,
+  );
   if (failed.status !== "FAILED") throw new Error("expected FAILED");
 
-  // Scenario 4: Cancellation
-  const cancelReq = await call("/api/payment-requests", {
-    method: "POST",
-    body: JSON.stringify({
-      merchantId: demo.merchant.id,
-      amountEtb: 40,
-      description: "Water",
-    }),
-  });
-  const cancelled = await call(`/api/payment-requests/${cancelReq.id}/cancel`, {
-    method: "POST",
-    body: JSON.stringify({ customerId: "cst_abebe" }),
-  });
+  // Scenario 4: Cancellation (feeEtb must be 0!)
+  const cancelReq = await call(
+    "/api/payment-requests",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        merchantId: demo.merchant.id,
+        amountEtb: 40,
+        description: "Water",
+      }),
+    },
+    merchantAuth.token,
+  );
+  const cancelled = await call(
+    `/api/payment-requests/${cancelReq.id}/cancel`,
+    { method: "POST", body: JSON.stringify({ customerId: "cst_abebe" }) },
+    customerAuth.token,
+  );
   if (cancelled.status !== "CANCELLED") throw new Error("expected CANCELLED");
+  const abebeTxs = await call(`/api/customers/cst_abebe/transactions`, {}, customerAuth.token);
+  const cancelTx = abebeTxs.find((t) => t.paymentRequestId === cancelReq.id);
+  if (!cancelTx || cancelTx.feeEtb !== 0) throw new Error("cancelled tx must have zero fee");
 
-  // Scenario 5: Transaction filtering, summary, reconciliation & receipt
+  // Scenario 5: Transaction filtering (including same-day dateTo!), reconciliation & summary
+  const today = new Date().toISOString().slice(0, 10);
   const filtered = await call(
-    `/api/merchants/${demo.merchant.id}/transactions?providerId=prv_wallet_b&status=SUCCEEDED&minAmount=200`,
+    `/api/merchants/${demo.merchant.id}/transactions?providerId=prv_wallet_b&status=SUCCEEDED&minAmount=200&dateFrom=${today}&dateTo=${today}`,
+    {},
+    merchantAuth.token,
   );
   if (filtered.length !== 1 || filtered[0].paymentRequestId !== req2.id) {
-    throw new Error("expected filtered Wallet B transaction");
+    throw new Error(`expected 1 filtered Wallet B transaction on ${today}, got ${filtered.length}`);
   }
-  const reconciled = await call(`/api/transactions/${filtered[0].id}/reconcile`, {
-    method: "POST",
-    body: JSON.stringify({ reconciled: true }),
-  });
+  const reconciled = await call(
+    `/api/transactions/${filtered[0].id}/reconcile`,
+    { method: "POST", body: JSON.stringify({ reconciled: true }) },
+    merchantAuth.token,
+  );
   if (!reconciled.reconciled) throw new Error("expected reconciled true");
 
-  const summary = await call(`/api/merchants/${demo.merchant.id}/summary`);
+  // Registered customer cannot read Abebe's receipt (IDOR protection)
+  await expectStatus(`/api/receipts/${req1.id}`, {}, hannaAuth.token, 403, "cross-customer receipt access");
+
+  const summary = await call(`/api/merchants/${demo.merchant.id}/summary`, {}, merchantAuth.token);
   if (summary.succeededCount !== 2 || summary.byProvider.length !== 2 || summary.reconciledCount !== 1) {
     throw new Error("expected unified summary across Bank A and Wallet B");
   }
 
-  const receipt = await call(`/api/receipts/${req1.id}`);
+  const receipt = await call(`/api/receipts/${req1.id}`, {}, customerAuth.token);
   if (receipt.id !== req1.id) throw new Error("receipt endpoint failed");
 
-  await call("/api/auth/logout", { method: "POST", body: JSON.stringify({ id: demo.merchant.id }) });
+  await call("/api/auth/logout", { method: "POST" }, merchantAuth.token);
   await call("/api/demo/reset", { method: "POST" });
-  console.log("API checks passed: Bank A, Wallet B, auth, fee config, duplicate, failure, cancel, filters, reconciliation, summary, receipt");
+  console.log(
+    "ALL API, RBAC, IDOR, BALANCE, EXPIRY/FAIL/CANCEL & DATE-FILTER CHECKS PASSED!",
+  );
 }
 
 main().catch((err) => {

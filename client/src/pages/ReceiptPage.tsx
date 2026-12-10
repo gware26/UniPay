@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Printer } from "lucide-react";
 import { api } from "../api";
+import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
 import { PageSkeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
@@ -9,6 +10,7 @@ import type { PaymentRequest } from "../types";
 
 export function ReceiptPage() {
   const { id = "" } = useParams();
+  const { session } = useDemo();
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,14 +21,17 @@ export function ReceiptPage() {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Not found"));
   }, [id]);
 
+  const homePath = session?.role === "merchant" ? "/merchant" : "/customer";
+  const homeLabel = session?.role === "merchant" ? "Merchant POS" : "Customer dashboard";
+
   if (error) {
     return (
       <div className="page card" style={{ maxWidth: 600 }}>
         <p className="error" role="alert">
           {error}
         </p>
-        <Link className="btn" to="/customer/history">
-          Back to history
+        <Link className="btn" to={session?.role === "merchant" ? "/merchant" : "/customer/history"}>
+          {session?.role === "merchant" ? "Back to Merchant POS" : "Back to history"}
         </Link>
       </div>
     );
@@ -137,12 +142,14 @@ export function ReceiptPage() {
           <button className="btn" type="button" onClick={() => window.print()}>
             <Printer size={15} aria-hidden="true" /> Print receipt
           </button>
-          <Link className="btn btn-primary" to="/customer">
-            Customer dashboard
+          <Link className="btn btn-primary" to={homePath}>
+            {homeLabel}
           </Link>
-          <Link className="btn" to="/customer/history">
-            Transaction history
-          </Link>
+          {session?.role !== "merchant" && (
+            <Link className="btn" to="/customer/history">
+              Transaction history
+            </Link>
+          )}
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Copy, ExternalLink, PlusCircle, QrCode, RefreshCw } from "lucide-react";
 import { api } from "../api";
@@ -7,55 +7,62 @@ import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
 import { StatusBadge } from "../components/StatusBadge";
 import { PageSkeleton } from "../components/Skeleton";
-import type { Merchant, PaymentRequest, TransactionRecord } from "../types";
+import type { PaymentRequest, TransactionRecord } from "../types";
+
+type RequestStatusFilter = "ALL" | "SUCCEEDED" | "PENDING" | "FAILED" | "CANCELLED";
 
 export function MerchantPage() {
-  const { data, session, user, loginDemo, refresh } = useDemo();
-  const [params] = useSearchParams();
-  const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState(session?.id || params.get("merchant") || data?.merchant.id || "");
+  const { data, session, user, refresh } = useDemo();
+  const merchantId = session?.role === "merchant" ? session.id : data?.merchant.id ?? "";
   const [amount, setAmount] = useState("150");
   const [description, setDescription] = useState("Lunch");
   const [reference, setReference] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [requests, setRequests] = useState<PaymentRequest[]>([]);
   const [txs, setTxs] = useState<TransactionRecord[]>([]);
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "SUCCEEDED" | "PENDING" | "FAILED">("ALL");
+  const [statusFilter, setStatusFilter] = useState<RequestStatusFilter>("ALL");
+  const [search, setSearch] = useState("");
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    void api.merchants().then(setMerchants);
-  }, []);
-
-  useEffect(() => {
-    if (session?.role === "merchant" && session.id !== merchantId) {
-      setMerchantId(session.id);
-    } else if (!merchantId && data?.merchant.id) {
-      setMerchantId(data.merchant.id);
-    }
-  }, [data, session, merchantId]);
+  const [reconcileBusyId, setReconcileBusyId] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = async (id: string) => {
-    const [r, t] = await Promise.all([api.merchantRequests(id), api.merchantTx(id)]);
-    setRequests(r);
-    setTxs(t);
-    setSelectedId((prev) => prev ?? r[0]?.id ?? null);
+    try {
+      setLoadError(null);
+      const [r, t] = await Promise.all([api.merchantRequests(id), api.merchantTx(id)]);
+      setRequests(r);
+      setTxs(t);
+      setSelectedId((prev) => (prev && r.some((x) => x.id === prev) ? prev : r[0]?.id ?? null));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not load merchant records.");
+    }
   };
 
   useEffect(() => {
-    if (!merchantId) return;
+    if (!merchantId || session?.role !== "merchant") return;
     void load(merchantId);
     const timer = setInterval(() => {
       void load(merchantId);
       void refresh();
-    }, 2500);
+    }, 3000);
     return () => clearInterval(timer);
-  }, [merchantId]);
+  }, [merchantId, session?.role]);
 
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  // Always prefer live refreshed data.merchant / data.merchants so balance stays in sync
   const merchant = useMemo(
-    () => merchants.find((m) => m.id === merchantId) ?? data?.merchant,
-    [merchants, merchantId, data],
+    () =>
+      data?.merchant.id === merchantId
+        ? data.merchant
+        : data?.merchants.find((m) => m.id === merchantId) ?? data?.merchant,
+    [data, merchantId],
   );
 
   const activeRequest = useMemo(
@@ -64,20 +71,28 @@ export function MerchantPage() {
   );
 
   const filteredRequests = useMemo(() => {
-    if (statusFilter === "ALL") return requests;
-    if (statusFilter === "PENDING") {
-      return requests.filter((r) => !["SUCCEEDED", "FAILED", "CANCELLED"].includes(r.status));
-    }
-    return requests.filter((r) => r.status === statusFilter);
-  }, [requests, statusFilter]);
+    const q = search.trim().toLowerCase();
+    return requests.filter((r) => {
+      if (statusFilter === "PENDING") {
+        if (["SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED"].includes(r.status)) return false;
+      } else if (statusFilter !== "ALL" && r.status !== statusFilter) {
+        return false;
+      }
+      if (q) {
+        const hay = `${r.id} ${r.description} ${r.merchantReference}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [requests, statusFilter, search]);
 
   const onCreate = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setCopied(false);
     const amountEtb = Number(amount);
-    if (!(amountEtb > 0)) {
-      setError("Amount must be greater than zero.");
+    if (!Number.isFinite(amountEtb) || amountEtb < 0.01 || amountEtb > 1000000) {
+      setError("Amount must be between 0.01 and 1,000,000 ETB.");
       return;
     }
     if (!description.trim()) {
@@ -100,57 +115,29 @@ export function MerchantPage() {
 
   const copyLink = async () => {
     if (!activeRequest) return;
-    await navigator.clipboard.writeText(activeRequest.paymentLink);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(activeRequest.paymentLink);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setLoadError("Clipboard blocked by browser. Copy the link directly from Pay as Customer.");
+    }
+  };
+
+  const toggleReconcile = async (tx: TransactionRecord) => {
+    setReconcileBusyId(tx.id);
+    try {
+      const updated = await api.reconcileTx(tx.id, !tx.reconciled);
+      setTxs((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not update reconciliation status.");
+    } finally {
+      setReconcileBusyId(null);
+    }
   };
 
   if (!data) return <PageSkeleton rows={2} />;
-
-  if (!session) {
-    return (
-      <div className="page card" style={{ maxWidth: 480 }}>
-        <div className="kicker">Merchant POS</div>
-        <h1>Sign in required</h1>
-        <p className="muted">Sign in to a merchant account to create payment requests and view received funds.</p>
-        <div className="actions">
-          <Link className="btn btn-primary" to="/login?next=/merchant">
-            Sign in
-          </Link>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => void loginDemo("merchant")}
-          >
-            Continue as Merchant Demo
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (session.role !== "merchant") {
-    return (
-      <div className="page card" style={{ maxWidth: 500 }}>
-        <div className="kicker">Role Switch</div>
-        <h1>Signed in as Customer</h1>
-        <p className="muted">
-          Merchant dashboard actions require a merchant account. Switch to the merchant demo or sign in.
-        </p>
-        <div className="actions">
-          <button
-            type="button"
-            className="btn btn-navy"
-            onClick={() => void loginDemo("merchant")}
-          >
-            Continue as Merchant Demo
-          </button>
-          <Link className="btn" to="/customer">
-            Back to Customer Wallet
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="page" style={{ maxWidth: 960 }}>
@@ -194,15 +181,20 @@ export function MerchantPage() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="chip"
-              onClick={() => merchantId && void load(merchantId)}
-              aria-label="Refresh merchant data"
-              style={{ background: "rgba(255,255,255,0.1)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
-            >
-              <RefreshCw size={13} aria-hidden="true" /> Refresh
-            </button>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  if (merchantId) {
+                    void load(merchantId);
+                    void refresh();
+                  }
+                }}
+                aria-label="Refresh merchant data"
+                style={{ background: "rgba(255,255,255,0.1)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
+              >
+                <RefreshCw size={13} aria-hidden="true" /> Refresh
+              </button>
           </div>
         </div>
       </section>
@@ -326,6 +318,11 @@ export function MerchantPage() {
 
       {/* Received Payments & Requests */}
       <section className="card" style={{ marginTop: 18 }}>
+        {loadError && (
+          <div className="alert-box alert-error" role="alert" style={{ marginBottom: 12 }}>
+            {loadError}
+          </div>
+        )}
         <div
           style={{
             display: "flex",
@@ -337,8 +334,23 @@ export function MerchantPage() {
           }}
         >
           <h3 style={{ margin: 0 }}>Requests &amp; Received Payments</h3>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Filter status">
-            {(["ALL", "SUCCEEDED", "PENDING", "FAILED"] as const).map((f) => (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }} role="group" aria-label="Filter status">
+            <input
+              type="search"
+              aria-label="Search payment requests"
+              placeholder="Search item or ref…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{
+                minHeight: 34,
+                padding: "4px 10px",
+                borderRadius: 999,
+                border: "1px solid var(--color-border-strong)",
+                fontSize: 13,
+                width: 170,
+              }}
+            />
+            {(["ALL", "SUCCEEDED", "PENDING", "FAILED", "CANCELLED"] as const).map((f) => (
               <button
                 key={f}
                 type="button"
@@ -355,7 +367,7 @@ export function MerchantPage() {
                 }
                 onClick={() => setStatusFilter(f)}
               >
-                {f === "ALL" ? "All" : f === "SUCCEEDED" ? "Paid" : f === "PENDING" ? "Pending" : "Failed"}
+                {f === "ALL" ? "All" : f === "SUCCEEDED" ? "Paid" : f === "PENDING" ? "Pending" : f === "FAILED" ? "Failed" : "Cancelled"}
               </button>
             ))}
           </div>
@@ -393,7 +405,7 @@ export function MerchantPage() {
                         <StatusBadge status={r.status} />
                       </td>
                       <td className="small muted">{when(r.updatedAt)}</td>
-                      <td style={{ display: "flex", gap: 8 }}>
+                      <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                         <button
                           type="button"
                           className="chip"
@@ -404,7 +416,27 @@ export function MerchantPage() {
                         >
                           QR
                         </button>
-                        {r.status === "SUCCEEDED" && (
+                        {tx && tx.status === "SUCCEEDED" && (
+                          <button
+                            type="button"
+                            className="chip"
+                            disabled={reconcileBusyId === tx.id}
+                            aria-pressed={tx.reconciled}
+                            style={
+                              tx.reconciled
+                                ? {
+                                    background: "var(--color-ok-bg)",
+                                    color: "var(--color-ok-text)",
+                                    borderColor: "var(--color-ok-border)",
+                                  }
+                                : undefined
+                            }
+                            onClick={() => void toggleReconcile(tx)}
+                          >
+                            {tx.reconciled ? "Reconciled" : "Reconcile"}
+                          </button>
+                        )}
+                        {(r.status === "SUCCEEDED" || r.status === "FAILED" || r.status === "CANCELLED") && (
                           <Link className="chip" to={`/receipt/${r.id}`} style={{ textDecoration: "none" }}>
                             Receipt
                           </Link>

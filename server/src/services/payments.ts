@@ -76,8 +76,14 @@ export class TransactionService {
       existing.status = status;
       return;
     }
-    const feeEtb = request.quote ? Number(request.quote.feeAmount.value) / 100 : 0;
-    const debitAmountEtb = request.quote ? Number(request.quote.debitAmount.value) / 100 : request.amountEtb;
+    const feeEtb =
+      status === "CANCELLED" ? 0 : request.quote ? Number(request.quote.feeAmount.value) / 100 : 0;
+    const debitAmountEtb =
+      status === "CANCELLED"
+        ? request.amountEtb
+        : request.quote
+          ? Number(request.quote.debitAmount.value) / 100
+          : request.amountEtb;
     this.store.data.transactions.unshift({
       id: id("tx"),
       paymentRequestId: request.id,
@@ -111,7 +117,10 @@ export class TransactionService {
   filter(records: TransactionRecord[], filters: TransactionFilters): HydratedTransactionRecord[] {
     const q = filters.q?.trim().toLowerCase();
     const fromMs = filters.dateFrom ? new Date(filters.dateFrom).getTime() : null;
-    const toMs = filters.dateTo ? new Date(filters.dateTo).getTime() : null;
+    const toRaw = filters.dateTo?.trim();
+    const toMs = toRaw
+      ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(toRaw) ? `${toRaw}T23:59:59.999Z` : toRaw).getTime()
+      : null;
 
     return records
       .map((t) => this.hydrate(t))
@@ -168,8 +177,9 @@ export class PaymentRequestService {
   }): PaymentRequest {
     const merchant = this.store.data.merchants.find((m) => m.id === input.merchantId);
     if (!merchant) throw new HttpError(404, "Merchant not found");
-    if (!(input.amountEtb > 0) || !Number.isFinite(input.amountEtb)) {
-      throw new HttpError(400, "Amount must be greater than zero");
+    const roundedAmount = roundEtb(input.amountEtb);
+    if (!(roundedAmount >= 0.01) || !Number.isFinite(input.amountEtb) || input.amountEtb > 1000000) {
+      throw new HttpError(400, "Amount must be between 0.01 and 1,000,000 ETB");
     }
     const description = input.description.trim();
     if (!description) throw new HttpError(400, "Description cannot be empty");
@@ -182,14 +192,14 @@ export class PaymentRequestService {
     const request: PaymentRequest = {
       id: requestId,
       merchantId: merchant.id,
-      amountEtb: roundEtb(input.amountEtb),
+      amountEtb: roundedAmount,
       currency: "ETB",
       description,
       merchantReference: input.merchantReference?.trim() || id("ref").slice(4, 12).toUpperCase(),
       status: "CREATED",
       incomingPayment: adapter.createIncomingPayment(
         merchant,
-        etbToAmount(input.amountEtb),
+        etbToAmount(roundedAmount),
         expires.toISOString(),
         incomingId,
       ),
@@ -566,6 +576,7 @@ export class PaymentServices {
       paymentPointer: input.paymentPointer?.trim() || `$unipay.sandbox/${slug || "merchant"}`,
       destinationProviderId: input.destinationProviderId,
       simulatedBalanceEtb: 0,
+      verificationStatus: "PENDING_REVIEW",
     };
     this.store.data.merchants.push(merchant);
     this.notifications.emit(
@@ -598,6 +609,13 @@ export class PaymentServices {
   paymentRequest(idValue: string): PaymentRequest {
     const found = this.store.data.paymentRequests.find((p) => p.id === idValue);
     if (!found) throw new HttpError(404, "Payment request not found");
+    this.expireIfPastDue(found);
+    return found;
+  }
+
+  transaction(idValue: string): TransactionRecord {
+    const found = this.store.data.transactions.find((t) => t.id === idValue);
+    if (!found) throw new HttpError(404, "Transaction not found");
     return found;
   }
 
@@ -614,6 +632,13 @@ export class PaymentServices {
   resolve(requestId: string, customerId: string): PaymentRequest {
     const request = this.paymentRequest(requestId);
     this.customer(customerId);
+    if (
+      request.customerId &&
+      request.customerId !== customerId &&
+      (isTerminal(request.status) || request.status === "AUTHORIZED" || request.status === "PROCESSING")
+    ) {
+      throw new HttpError(403, "Forbidden: this payment request belongs to another customer.");
+    }
     this.ensureNotExpired(request);
     if (request.status === "CREATED") {
       assertTransition(request.status, "RESOLVED");
@@ -797,7 +822,11 @@ export class PaymentServices {
 
   merchantRequests(merchantId: string): PaymentRequest[] {
     this.merchant(merchantId);
-    return this.store.data.paymentRequests.filter((p) => p.merchantId === merchantId);
+    const list = this.store.data.paymentRequests.filter((p) => p.merchantId === merchantId);
+    for (const r of list) {
+      this.expireIfPastDue(r);
+    }
+    return list;
   }
 
   events(): SimulatedEvent[] {
@@ -848,10 +877,32 @@ export class PaymentServices {
     };
   }
 
-  private ensureNotExpired(request: PaymentRequest): void {
+  private expireIfPastDue(request: PaymentRequest): boolean {
     const expires = request.incomingPayment?.expiresAt;
-    if (!expires) return;
-    if (new Date(expires).getTime() < Date.now() && !isTerminal(request.status)) {
+    if (!expires) return false;
+    if (
+      new Date(expires).getTime() < Date.now() &&
+      !isTerminal(request.status) &&
+      request.status !== "AUTHORIZED" &&
+      request.status !== "PROCESSING"
+    ) {
+      assertTransition(request.status, "EXPIRED");
+      request.status = "EXPIRED";
+      request.failReason = "This payment request expired before payment authorization.";
+      request.updatedAt = new Date().toISOString();
+      this.notifications.emit(
+        "payment_request.expired",
+        request.id,
+        `Payment request ${request.id} expired past its deadline.`,
+      );
+      this.store.persist();
+      return true;
+    }
+    return false;
+  }
+
+  private ensureNotExpired(request: PaymentRequest): void {
+    if (this.expireIfPastDue(request) || request.status === "EXPIRED") {
       throw new HttpError(410, "This payment request has expired");
     }
   }

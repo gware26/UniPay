@@ -107,6 +107,7 @@ export function createSeed(
         paymentPointer: "$unipay.sandbox/ju-cafeteria",
         destinationProviderId: SEEDED_IDS.walletB,
         simulatedBalanceEtb: 1200,
+        verificationStatus: "VERIFIED_DEMO",
       },
       {
         id: SEEDED_IDS.bookstore,
@@ -116,6 +117,7 @@ export function createSeed(
         paymentPointer: "$unipay.sandbox/ju-bookstore",
         destinationProviderId: SEEDED_IDS.testWallet,
         simulatedBalanceEtb: 450,
+        verificationStatus: "VERIFIED_DEMO",
       },
       {
         id: SEEDED_IDS.kiosk,
@@ -125,6 +127,7 @@ export function createSeed(
         paymentPointer: "$unipay.sandbox/ju-kiosk",
         destinationProviderId: SEEDED_IDS.bankA,
         simulatedBalanceEtb: 300,
+        verificationStatus: "VERIFIED_DEMO",
       },
       {
         id: SEEDED_IDS.pharmacy,
@@ -134,6 +137,7 @@ export function createSeed(
         paymentPointer: "$unipay.sandbox/ju-clinic-pharmacy",
         destinationProviderId: SEEDED_IDS.bankA,
         simulatedBalanceEtb: 0,
+        verificationStatus: "VERIFIED_DEMO",
       },
     ],
     customers: [

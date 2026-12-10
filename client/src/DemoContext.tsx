@@ -209,8 +209,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       },
       refresh,
       reset: async () => {
+        const nextRole: UserRole = authState?.user.role === "merchant" ? "merchant" : "customer";
         await api.reset();
-        const res = await api.authDemo("customer");
+        const res = await api.authDemo(nextRole);
         applyAuth(res, true);
         await refresh();
       },

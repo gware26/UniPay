@@ -1,9 +1,9 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { RotateCcw, ShieldAlert } from "lucide-react";
+import { Link, NavLink, Outlet } from "react-router-dom";
+import { ShieldAlert, Sliders } from "lucide-react";
 import { useDemo } from "../DemoContext";
 
 export function Layout() {
-  const { data, reset, setOutcome } = useDemo();
+  const { data } = useDemo();
   const outcome = data?.demoConfig.defaultOutcome ?? "success";
   const fee = data?.demoConfig.feeEtb ?? 2;
 
@@ -12,38 +12,18 @@ export function Layout() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <div className="banner" role="region" aria-label="Simulation disclaimer and judge controls">
+      <div className="banner" role="region" aria-label="Demo simulation disclaimer">
         <span>
           <ShieldAlert size={14} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6 }} />
           <strong>DEMO / SIMULATED.</strong> No real money is transferred. CBE and Telebirr are
           illustrative examples, not live integrations.
         </span>
-        <div className="demo-controls">
-          <span>Judge scenario:</span>
-          <button
-            type="button"
-            aria-pressed={outcome === "success"}
-            className={`chip ${outcome === "success" ? "on" : ""}`}
-            onClick={() => void setOutcome("success")}
-          >
-            Simulate success
-          </button>
-          <button
-            type="button"
-            aria-pressed={outcome === "failure"}
-            className={`chip ${outcome === "failure" ? "on" : ""}`}
-            onClick={() => void setOutcome("failure")}
-          >
-            Simulate failure
-          </button>
-          <span className="chip num" style={{ cursor: "default" }}>
-            Fee: {fee.toFixed(2)} ETB
+        <Link to="/simulator" className="chip" style={{ textDecoration: "none" }}>
+          <Sliders size={13} aria-hidden="true" />
+          <span>
+            Simulator ({outcome === "failure" ? "Decline" : "Success"} · {fee.toFixed(2)} ETB)
           </span>
-          <button type="button" className="chip" onClick={() => void reset()}>
-            <RotateCcw size={13} aria-hidden="true" />
-            Reset demo data
-          </button>
-        </div>
+        </Link>
       </div>
       <header className="nav">
         <NavLink to="/" className="brand">

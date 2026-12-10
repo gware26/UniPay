@@ -65,8 +65,8 @@ export function Layout() {
         <div>
           <h3>Architecture</h3>
           <p className="small">
-            Open Payments abstractions, modular provider adapters (Demo Bank A, Demo Wallet B),
-            and coexistence with EthSwitch / EIPS.
+            Open Payments abstractions, modular provider adapters (Simulated Bank A, Simulated
+            Wallet B), and coexistence with EthSwitch / EIPS.
           </p>
         </div>
         <div>
@@ -81,12 +81,11 @@ export function Layout() {
   );
 
   const disclaimerBar = (
-    <div className="proto-bar" role="region" aria-label="Prototype disclaimer">
+    <div className="proto-bar" role="region" aria-label="Simulation notice">
       <span>
         <ShieldAlert size={13} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6 }} />
-        <strong>PROTOTYPE.</strong> UniPay Ethiopia is a prototype demonstration. Payment providers
-        and transactions shown in this environment are simulated unless explicitly identified as real,
-        approved integrations.
+        <strong>SIMULATED SANDBOX.</strong> Payment providers and transactions shown here are
+        simulated unless explicitly identified as real, approved integrations.
       </span>
       <Link to="/simulator" className="proto-pill">
         <Sliders size={12} aria-hidden="true" />

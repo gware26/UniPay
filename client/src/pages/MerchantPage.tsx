@@ -199,7 +199,7 @@ export function MerchantPage() {
           <div className="kicker">Merchant workspace</div>
           <h1>Signed out</h1>
           <p className="muted">
-            Sign in with a demo merchant or customer account to issue QR payment requests and monitor
+            Sign in with a merchant or customer profile to issue QR payment requests and monitor
             reconciliation.
           </p>
           <div className="actions">
@@ -325,8 +325,8 @@ export function MerchantPage() {
             {!summary || summary.byProvider.length === 0 ? (
               <div className="card-subtle" style={{ marginTop: 14 }}>
                 <p className="muted small" style={{ margin: 0 }}>
-                  Complete a payment from Demo Bank A or Demo Wallet B to view channel volume and
-                  reconciliation totals.
+                  Complete a payment from Simulated Bank A or Simulated Wallet B to view channel
+                  volume and reconciliation totals.
                 </p>
               </div>
             ) : (

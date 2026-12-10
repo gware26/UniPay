@@ -16,7 +16,7 @@ import type { JsonStore } from "../store.js";
 import { ProviderRegistry } from "../providers/ProviderRegistry.js";
 
 export const PROTOTYPE_DISCLAIMER =
-  "UniPay Ethiopia is a prototype demonstration. Payment providers and transactions shown in this environment are simulated unless explicitly identified as real, approved integrations.";
+  "UniPay Ethiopia is running in a simulated environment. Payment providers and transactions shown here are simulated unless explicitly identified as real, approved integrations.";
 
 class HttpError extends Error {
   constructor(
@@ -504,7 +504,7 @@ export class PaymentServices {
       id: id("cst"),
       name,
       campus,
-      paymentPointer: `$unipay.demo/${slug || "student"}-${id("u").slice(2, 6)}`,
+      paymentPointer: `$unipay.sandbox/${slug || "student"}-${id("u").slice(2, 6)}`,
       defaultProviderId: input.defaultProviderId,
     };
     this.store.data.customers.push(customer);
@@ -538,7 +538,7 @@ export class PaymentServices {
       name,
       category: input.category?.trim() || "Campus Merchant",
       location,
-      paymentPointer: input.paymentPointer?.trim() || `$unipay.demo/${slug || "merchant"}`,
+      paymentPointer: input.paymentPointer?.trim() || `$unipay.sandbox/${slug || "merchant"}`,
       destinationProviderId: input.destinationProviderId,
     };
     this.store.data.merchants.push(merchant);

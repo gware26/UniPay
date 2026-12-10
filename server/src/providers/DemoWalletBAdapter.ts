@@ -72,14 +72,14 @@ export class DemoWalletBAdapter implements PaymentProvider {
       sourceRail: `${input.sourceProvider.shortName} (Simulated Mobile Wallet Rail)`,
       destinationRail: `${input.destinationProvider.shortName} (Simulated Rail)`,
       routingLayer: "Simulated Open Payments / Interledger coordination bridge",
-      note: "Demo Wallet B adapter simulation only. No live mobile-money API was invoked.",
+      note: "Simulated Wallet B adapter only. No live mobile-money API was invoked.",
     };
 
     if (input.demoOutcome === "failure") {
       return {
         succeeded: false,
         settlementReference: id("wltb_fail"),
-        failureReason: "Demo Wallet B simulated adapter rejected the payment.",
+        failureReason: "Simulated Wallet B adapter rejected the payment.",
         simulated: true,
         providerTrace: trace,
       };

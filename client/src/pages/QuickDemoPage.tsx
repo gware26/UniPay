@@ -42,8 +42,8 @@ export function QuickDemoPage() {
           <div className="kicker">Step 2 · Customer</div>
           <h3>Quote &amp; Safe-Pay Shield</h3>
           <p className="muted small">
-            Jump straight into the seeded 150 ETB lunch request, pick Demo Bank A or Demo Wallet B,
-            review the quote, and approve without any PIN.
+            Jump straight into the seeded 150 ETB lunch request, pick Simulated Bank A or
+            Simulated Wallet B, review the quote, and approve without any PIN.
           </p>
           <div className="actions">
             {data.sampleRequestId ? (

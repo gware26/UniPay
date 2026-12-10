@@ -42,7 +42,7 @@ export function LandingPage() {
           </div>
           <div className="actions">
             <Link className="btn btn-primary" to="/demo">
-              Explore Prototype <ArrowRight size={16} aria-hidden="true" />
+              Start Guided Walkthrough <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <Link className="btn btn-navy" to="/merchant">
               <Store size={16} aria-hidden="true" /> Merchant Dashboard
@@ -69,7 +69,7 @@ export function LandingPage() {
                 }}
               >
                 <span>SAFE-PAY CHECKOUT PREVIEW</span>
-                <span className="mono">$unipay.demo/ju-cafeteria</span>
+                <span className="mono">$unipay.sandbox/ju-cafeteria</span>
               </div>
               <div style={{ fontSize: 14, color: "#CBD5E1" }}>Jimma University Cafeteria</div>
               <div
@@ -90,11 +90,11 @@ export function LandingPage() {
 
             <div className="row">
               <span>Selected source</span>
-              <strong>Demo Bank A (Simulated)</strong>
+              <strong>Simulated Bank A</strong>
             </div>
             <div className="row">
               <span>Settlement rail</span>
-              <strong>Demo Wallet B (Simulated)</strong>
+              <strong>Simulated Wallet B</strong>
             </div>
             <div className="row">
               <span>Illustrative fee</span>
@@ -134,8 +134,8 @@ export function LandingPage() {
             <Wallet size={20} color="#2563EB" aria-hidden="true" />
             <h3 style={{ marginTop: 10 }}>Customers</h3>
             <p className="small muted" style={{ margin: 0 }}>
-              Scan QR or open link, pick Demo Bank A or Demo Wallet B, verify fees, and authorize
-              explicitly.
+              Scan QR or open link, pick Simulated Bank A or Simulated Wallet B, verify fees, and
+              authorize explicitly.
             </p>
           </div>
           <ArrowRight size={20} color="#64748B" aria-hidden="true" style={{ margin: "0 auto" }} />
@@ -167,7 +167,7 @@ export function LandingPage() {
           {[
             ["1", "Merchant request", "Create an ETB request with QR code and payment link."],
             ["2", "Resolve pointer", "Customer scans QR or opens link to load merchant details."],
-            ["3", "Select source", "Choose Demo Bank A or Demo Wallet B as funding source."],
+            ["3", "Select source", "Choose Simulated Bank A or Simulated Wallet B as funding source."],
             ["4", "Review & authorize", "Inspect quote, disclosed fee, and authorize safely."],
             ["5", "Confirm & reconcile", "Merchant settles and reconciles across channels."],
           ].map(([n, t, d]) => (

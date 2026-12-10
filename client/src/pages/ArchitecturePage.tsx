@@ -126,7 +126,7 @@ export function ArchitecturePage() {
       <section className="card" style={{ marginTop: 18 }}>
         <h3>Group 4 — Jimma University</h3>
         <p className="small muted">
-          Interdisciplinary hackathon team (Vendor Payments track) exploring campus payment
+          Interdisciplinary fintech product team (Vendor Payments track) exploring campus payment
           experiences, reconciliation, and inclusive access at Jimma University.
         </p>
         <div className="table-wrap" style={{ marginTop: 12 }}>
@@ -155,7 +155,7 @@ export function ArchitecturePage() {
 
       <div className="actions">
         <Link className="btn btn-primary" to="/demo">
-          Run Guided Demo <ArrowRight size={15} aria-hidden="true" />
+          Guided Walkthrough <ArrowRight size={15} aria-hidden="true" />
         </Link>
         <Link className="btn" to="/simulator">
           Provider Sandbox Console

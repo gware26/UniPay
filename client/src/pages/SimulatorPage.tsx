@@ -260,14 +260,14 @@ export function SimulatorPage() {
       <section className="card" style={{ marginTop: 20 }}>
         <h3>
           <ShieldAlert size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-          Evaluation &amp; Error Scenarios
+          Validation &amp; Error Scenarios
         </h3>
         <div className="grid grid-2" style={{ marginTop: 12 }}>
           <div>
             <strong>Scenario A — Multi-Provider Success</strong>
             <p className="small muted">
-              Leave outcome on Success, settle one request via Demo Bank A and another via Demo
-              Wallet B, then inspect the unified Merchant ledger.
+              Leave outcome on Success, settle one request via Simulated Bank A and another via
+              Simulated Wallet B, then inspect the unified Merchant ledger.
             </p>
           </div>
           <div>

@@ -68,7 +68,7 @@ export class SimulatedProviderAdapter implements PaymentProvider {
       adapter: this.adapterName,
       sourceRail: `${input.sourceProvider.shortName} (simulated)`,
       destinationRail: `${input.destinationProvider.shortName} (simulated)`,
-      routingLayer: "Simulated Open Payments / ILP bridge (local demo only)",
+      routingLayer: "Simulated Open Payments / ILP bridge (sandbox only)",
       note: "No real bank API, Telebirr API, Rafiki node, or ILP STREAM packets were invoked.",
     };
 
@@ -76,7 +76,7 @@ export class SimulatedProviderAdapter implements PaymentProvider {
       return {
         succeeded: false,
         settlementReference: id("sim_fail"),
-        failureReason: `Simulated ${input.sourceProvider.shortName} provider declined the demo payment.`,
+        failureReason: `Simulated ${input.sourceProvider.shortName} adapter declined the payment.`,
         simulated: true,
         providerTrace: trace,
       };

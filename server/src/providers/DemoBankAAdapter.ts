@@ -70,14 +70,14 @@ export class DemoBankAAdapter implements PaymentProvider {
       sourceRail: `${input.sourceProvider.shortName} (Simulated Bank Rail)`,
       destinationRail: `${input.destinationProvider.shortName} (Simulated Rail)`,
       routingLayer: "Simulated Open Payments / Interledger coordination bridge",
-      note: "Demo Bank A adapter simulation only. No live bank or EthSwitch API was invoked.",
+      note: "Simulated Bank A adapter only. No live bank or EthSwitch API was invoked.",
     };
 
     if (input.demoOutcome === "failure") {
       return {
         succeeded: false,
         settlementReference: id("bnka_fail"),
-        failureReason: "Demo Bank A simulated adapter declined the transaction.",
+        failureReason: "Simulated Bank A adapter declined the transaction.",
         simulated: true,
         providerTrace: trace,
       };

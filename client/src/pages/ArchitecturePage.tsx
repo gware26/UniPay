@@ -104,6 +104,11 @@ export function ArchitecturePage() {
               <code>DemoWalletBAdapter</code> behind one <code>PaymentProvider</code> interface
             </li>
             <li>Interactive Sign In / Create Account with live Payment Pointer generation</li>
+            <li>
+              Optional <code>@interledger/open-payments</code> Testnet Bridge for public Wallet
+              Address discovery &amp; env-configured <code>wallet.interledger-test.dev</code> GNAP
+              transfers
+            </li>
           </ul>
         </article>
         <article className="card">
@@ -115,7 +120,11 @@ export function ArchitecturePage() {
             <li>Does not connect to live Telebirr, CBE, or commercial bank APIs without approval</li>
             <li>Does not transfer real money or replace EthSwitch / EthioPay national rails</li>
             <li>Does not claim zero fees unless an integrated FSP explicitly returns zero-fee quotes</li>
-            <li>Does not invoke live Rafiki nodes yet — simulated webhook and GNAP stages are clearly labeled</li>
+            <li>
+              Local campus rails are simulated; live GNAP checkout runs only when Interledger Test
+              Wallet credentials (<code>OP_WALLET_ADDRESS</code>, <code>OP_KEY_ID</code>,{" "}
+              <code>OP_PRIVATE_KEY</code>) are provided
+            </li>
             <li>Amharic and Afaan Oromo copy slots await native review before non-English copy is published</li>
           </ul>
         </article>

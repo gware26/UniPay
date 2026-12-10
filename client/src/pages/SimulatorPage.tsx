@@ -6,6 +6,7 @@ import { useDemo } from "../DemoContext";
 import { when } from "../format";
 import { LOCALES, type Locale } from "../i18n";
 import { PageSkeleton } from "../components/Skeleton";
+import { OpenPaymentsTestnetPanel } from "../components/OpenPaymentsTestnetPanel";
 import { ProtocolInspector } from "../components/ProtocolInspector";
 import type { PaymentRequest, SimulatedEvent } from "../types";
 
@@ -305,6 +306,8 @@ export function SimulatorPage() {
         title="Live Protocol & GNAP Sequence Inspector (150 ETB Sample)"
         defaultOpen
       />
+
+      <OpenPaymentsTestnetPanel onCompleted={() => void loadEvents()} />
 
       <section className="card" style={{ marginTop: 20 }}>
         <h3>

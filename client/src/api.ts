@@ -130,4 +130,69 @@ export const api = {
       method: "POST",
     }),
   status: (id: string) => request<PaymentRequest>(`/api/payments/${id}/status`),
+  openPaymentsStatus: () =>
+    request<{
+      configured: boolean;
+      clientWalletAddress: string | null;
+      defaultSenderWallet: string | null;
+      defaultReceiverWallet: string | null;
+      testWalletHome: string;
+      docsUrl: string;
+    }>("/api/open-payments/status"),
+  openPaymentsInspect: (walletAddress: string) =>
+    request<{
+      id: string;
+      publicName: string | null;
+      assetCode: string;
+      assetScale: number;
+      authServer: string;
+      resourceServer: string;
+      keysCount: number;
+      liveDiscovery: boolean;
+    }>("/api/open-payments/inspect-wallet", {
+      method: "POST",
+      body: JSON.stringify({ walletAddress }),
+    }),
+  openPaymentsStart: (body: {
+    senderWalletAddress: string;
+    receiverWalletAddress: string;
+    amount: number;
+    description: string;
+    returnUrl: string;
+  }) =>
+    request<{
+      status: "INTERACTION_REQUIRED";
+      redirectUrl: string;
+      sessionToken: string;
+      incomingPayment: { id: string; incomingAmount?: unknown };
+      quote: {
+        id: string;
+        receiveAmount: { value: string; assetCode: string; assetScale: number };
+        debitAmount: { value: string; assetCode: string; assetScale: number };
+      };
+      senderWallet: { id: string; assetCode: string; assetScale: number };
+      receiverWallet: { id: string; assetCode: string; assetScale: number };
+    }>("/api/open-payments/start", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  openPaymentsComplete: (body: { sessionToken: string; interactRef: string }) =>
+    request<{
+      status: "SUCCEEDED";
+      outgoingPayment: {
+        id: string;
+        walletAddress: string;
+        receiver: string;
+        debitAmount: { value: string; assetCode: string; assetScale: number };
+        receiveAmount: { value: string; assetCode: string; assetScale: number };
+        sentAmount: { value: string; assetCode: string; assetScale: number };
+        failed: boolean;
+        createdAt: string;
+      };
+      incomingPaymentUrl: string;
+      testnetLive: boolean;
+    }>("/api/open-payments/complete", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };

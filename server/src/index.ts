@@ -4,6 +4,7 @@ import express from "express";
 import { z } from "zod";
 import { JsonStore } from "./store.js";
 import { HttpError, PaymentServices, PROTOTYPE_DISCLAIMER } from "./services/payments.js";
+import { OpenPaymentsTestnetService } from "./services/openPaymentsTestnet.js";
 import { SEEDED_IDS } from "./seed.js";
 import { id } from "./ids.js";
 
@@ -17,6 +18,7 @@ const DEMO_PROCESS_DELAY_MS = Number(process.env.DEMO_PROCESS_DELAY_MS ?? 1400);
 
 const store = new JsonStore(DEMO_FEE_ETB, DEMO_PROCESS_DELAY_MS, PUBLIC_APP_URL);
 const payments = new PaymentServices(store, PUBLIC_APP_URL);
+const opTestnet = new OpenPaymentsTestnetService(payments.notifications);
 
 function requestBaseUrl(req: express.Request): string {
   if (process.env.PUBLIC_APP_URL && !process.env.VERCEL) {
@@ -368,6 +370,56 @@ app.post("/api/payments/:id/process", async (req, res, next) => {
 app.get("/api/payments/:id/status", (req, res, next) => {
   try {
     res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Live Interledger Open Payments Testnet endpoints (wallet.interledger-test.dev)
+app.get("/api/open-payments/status", (_req, res) => {
+  res.json(opTestnet.status());
+});
+
+app.post("/api/open-payments/inspect-wallet", async (req, res, next) => {
+  try {
+    const body = z.object({ walletAddress: z.string().min(1) }).parse(req.body);
+    const result = await opTestnet.inspectWallet(body.walletAddress);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/open-payments/start", async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        senderWalletAddress: z.string().min(1),
+        receiverWalletAddress: z.string().min(1),
+        amount: z.coerce.number().positive(),
+        description: z.string().min(1),
+        returnUrl: z.string().url(),
+      })
+      .parse(req.body);
+    const result = await opTestnet.startTestnetPayment(body);
+    store.persist();
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/open-payments/complete", async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        sessionToken: z.string().min(1),
+        interactRef: z.string().min(1),
+      })
+      .parse(req.body);
+    const result = await opTestnet.completeTestnetPayment(body);
+    store.persist();
+    res.json(result);
   } catch (err) {
     next(err);
   }

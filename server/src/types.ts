@@ -172,7 +172,36 @@ export interface DemoConfig {
   defaultOutcome: DemoOutcome;
 }
 
+export type UserRole = "customer" | "merchant";
+export type MerchantVerificationStatus = "VERIFIED_DEMO" | "PENDING_REVIEW";
+
+export interface UserAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  role: UserRole;
+  profileId: string;
+  passwordHash: string;
+  verificationStatus?: MerchantVerificationStatus;
+  isDemo: boolean;
+  createdAt: string;
+}
+
+export interface PublicUserAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  role: UserRole;
+  profileId: string;
+  verificationStatus?: MerchantVerificationStatus;
+  isDemo: boolean;
+  createdAt: string;
+}
+
 export interface StoreData {
+  users: UserAccount[];
   merchants: Merchant[];
   customers: Customer[];
   providers: Provider[];

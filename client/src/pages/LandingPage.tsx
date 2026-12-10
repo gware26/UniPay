@@ -1,29 +1,30 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Play, Store, Wallet } from "lucide-react";
+import { ArrowRight, LogIn, Store, Wallet } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { EthiopianGeometricAccent } from "../components/BrandMotif";
 
 export function LandingPage() {
-  const { data, loginAsCustomer, loginAsMerchant } = useDemo();
+  const { loginDemo } = useDemo();
   const navigate = useNavigate();
+  const [busy, setBusy] = useState<"customer" | "merchant" | null>(null);
 
-  const enterCustomer = () => {
-    loginAsCustomer(data?.customer.id || "cst_abebe");
-    navigate("/customer");
-  };
-
-  const enterMerchant = () => {
-    loginAsMerchant(data?.merchant.id || "mch_ju_cafeteria");
-    navigate("/merchant");
+  const enterDemo = async (role: "customer" | "merchant") => {
+    setBusy(role);
+    try {
+      await loginDemo(role);
+      navigate(role === "merchant" ? "/merchant" : "/customer");
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
     <div className="pub-page" style={{ maxWidth: 960 }}>
-      {/* Clean Hero */}
       <section style={{ position: "relative", padding: "24px 0 12px" }}>
         <EthiopianGeometricAccent className="hero-motif" />
         <div style={{ position: "relative", zIndex: 1, maxWidth: 640 }}>
-          <div className="kicker">UniPay Ethiopia</div>
+          <div className="kicker">UniPay</div>
           <h1 style={{ fontSize: "clamp(32px, 4.4vw, 48px)", marginBottom: 14 }}>
             Different Providers. One Payment Experience.
           </h1>
@@ -52,15 +53,21 @@ export function LandingPage() {
               </div>
               <h2 style={{ fontSize: 22, marginBottom: 6 }}>Customer</h2>
               <p className="muted" style={{ margin: 0 }}>
-                Make payments from your preferred provider with one scan.
+                Make payments across participating providers with one scan.
               </p>
             </div>
             <div className="actions" style={{ marginTop: 6 }}>
-              <button type="button" className="btn btn-primary" onClick={enterCustomer}>
-                Open Customer Wallet <ArrowRight size={15} aria-hidden="true" />
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy !== null}
+                onClick={() => void enterDemo("customer")}
+              >
+                {busy === "customer" ? "Signing in…" : "Continue as Customer"}{" "}
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
-              <Link className="btn" to="/pay/pr_sample_lunch150">
-                <Play size={14} aria-hidden="true" /> Pay 150 ETB
+              <Link className="btn" to="/login">
+                <LogIn size={14} aria-hidden="true" /> Sign in
               </Link>
             </div>
           </article>
@@ -83,21 +90,26 @@ export function LandingPage() {
               </div>
               <h2 style={{ fontSize: 22, marginBottom: 6 }}>Merchant</h2>
               <p className="muted" style={{ margin: 0 }}>
-                Accept payments with instant QR codes and track received funds.
+                Accept payments with QR codes and track confirmations live.
               </p>
             </div>
             <div className="actions" style={{ marginTop: 6 }}>
-              <button type="button" className="btn btn-navy" onClick={enterMerchant}>
-                Open Merchant POS <ArrowRight size={15} aria-hidden="true" />
+              <button
+                type="button"
+                className="btn btn-navy"
+                disabled={busy !== null}
+                onClick={() => void enterDemo("merchant")}
+              >
+                {busy === "merchant" ? "Signing in…" : "Continue as Merchant"}{" "}
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
-              <Link className="btn" to="/auth">
-                Sign in / Register
+              <Link className="btn" to="/register">
+                Create Account
               </Link>
             </div>
           </article>
         </div>
 
-        {/* Concise Utility Bar */}
         <div
           className="card-subtle"
           style={{
@@ -110,10 +122,12 @@ export function LandingPage() {
           }}
         >
           <span className="small muted">
-            Preloaded scenario: Pay <strong>150 ETB</strong> to <strong>Jimma University Cafeteria</strong>{" "}
-            using simulated providers.
+            Evaluators can launch either demo dashboard above or sign in at <strong>/login</strong>.
           </span>
           <div style={{ display: "flex", gap: 10 }}>
+            <Link className="chip" to="/demo" style={{ textDecoration: "none" }}>
+              Demo Access
+            </Link>
             <Link className="chip" to="/simulator" style={{ textDecoration: "none" }}>
               Sandbox Controls
             </Link>

@@ -44,13 +44,13 @@ export function CustomerPage() {
         <h1>Sign in</h1>
         <p className="muted">Enter your customer account to scan QR codes and send payments.</p>
         <div className="actions">
-          <Link className="btn btn-primary" to="/auth">
+          <Link className="btn btn-primary" to="/login?next=/customer">
             Sign in / Create account
           </Link>
           <button
             type="button"
             className="btn"
-            onClick={() => loginAsCustomer(data.customer.id)}
+            onClick={() => void loginAsCustomer(data.customer.id)}
           >
             Enter as {data.customer.name}
           </button>
@@ -132,10 +132,10 @@ export function CustomerPage() {
             </button>
             <Link
               className="chip"
-              to="/auth"
+              to="/login"
               style={{ textDecoration: "none", background: "rgba(255,255,255,0.1)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
             >
-              Switch profile
+              Account
             </Link>
           </div>
         </div>

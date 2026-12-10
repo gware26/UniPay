@@ -10,10 +10,10 @@ import { PageSkeleton } from "../components/Skeleton";
 import type { Merchant, PaymentRequest, TransactionRecord } from "../types";
 
 export function MerchantPage() {
-  const { data, session, loginAsMerchant, refresh } = useDemo();
-  const [params, setParams] = useSearchParams();
+  const { data, session, user, loginDemo, refresh } = useDemo();
+  const [params] = useSearchParams();
   const [merchants, setMerchants] = useState<Merchant[]>([]);
-  const [merchantId, setMerchantId] = useState(params.get("merchant") || data?.merchant.id || "");
+  const [merchantId, setMerchantId] = useState(session?.id || params.get("merchant") || data?.merchant.id || "");
   const [amount, setAmount] = useState("150");
   const [description, setDescription] = useState("Lunch");
   const [reference, setReference] = useState("");
@@ -110,18 +110,18 @@ export function MerchantPage() {
     return (
       <div className="page card" style={{ maxWidth: 480 }}>
         <div className="kicker">Merchant POS</div>
-        <h1>Sign in</h1>
-        <p className="muted">Enter a merchant account to create payment requests and view received funds.</p>
+        <h1>Sign in required</h1>
+        <p className="muted">Sign in to a merchant account to create payment requests and view received funds.</p>
         <div className="actions">
-          <Link className="btn btn-primary" to="/auth">
-            Sign in / Create account
+          <Link className="btn btn-primary" to="/login?next=/merchant">
+            Sign in
           </Link>
           <button
             type="button"
             className="btn"
-            onClick={() => loginAsMerchant(data.merchant.id)}
+            onClick={() => void loginDemo("merchant")}
           >
-            Enter as {data.merchant.name}
+            Continue as Merchant Demo
           </button>
         </div>
       </div>
@@ -134,15 +134,15 @@ export function MerchantPage() {
         <div className="kicker">Role Switch</div>
         <h1>Signed in as Customer</h1>
         <p className="muted">
-          Switch into Merchant POS mode to create payment QR codes and track received payments.
+          Merchant dashboard actions require a merchant account. Switch to the merchant demo or sign in.
         </p>
         <div className="actions">
           <button
             type="button"
             className="btn btn-navy"
-            onClick={() => loginAsMerchant(data.merchant.id)}
+            onClick={() => void loginDemo("merchant")}
           >
-            Switch to {data.merchant.name}
+            Continue as Merchant Demo
           </button>
           <Link className="btn" to="/customer">
             Back to Customer Wallet
@@ -185,36 +185,15 @@ export function MerchantPage() {
               <span className="mono small" style={{ color: "#CBD5E1" }}>
                 {merchant?.paymentPointer}
               </span>
+              {user?.verificationStatus === "PENDING_REVIEW" ? (
+                <span className="badge warn">Pending Verification</span>
+              ) : (
+                <span className="badge ok">Verified Demo</span>
+              )}
             </div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <select
-              aria-label="Select merchant profile"
-              value={merchantId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                loginAsMerchant(nextId);
-                setMerchantId(nextId);
-                setParams({ merchant: nextId });
-                setSelectedId(null);
-              }}
-              style={{
-                minHeight: 38,
-                borderRadius: 10,
-                padding: "6px 12px",
-                border: "1px solid rgba(255,255,255,0.22)",
-                background: "rgba(255,255,255,0.1)",
-                color: "#FFFFFF",
-                fontSize: 13.5,
-              }}
-            >
-              {merchants.map((m) => (
-                <option key={m.id} value={m.id} style={{ color: "#101B35" }}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
             <button
               type="button"
               className="chip"
@@ -222,7 +201,7 @@ export function MerchantPage() {
               aria-label="Refresh merchant data"
               style={{ background: "rgba(255,255,255,0.1)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
             >
-              <RefreshCw size={13} aria-hidden="true" />
+              <RefreshCw size={13} aria-hidden="true" /> Refresh
             </button>
           </div>
         </div>

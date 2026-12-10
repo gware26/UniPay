@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { StoreData } from "./types.js";
-import { createSeed } from "./seed.js";
+import { createSeed, createSeedUsers } from "./seed.js";
 
 const DATA_DIR = process.env.VERCEL
   ? join(tmpdir(), "unipay-demo")
@@ -37,6 +37,9 @@ export class JsonStore {
       parsed.demoConfig.processDelayMs = this.processDelayMs;
       if (!Array.isArray(parsed.events)) {
         parsed.events = [];
+      }
+      if (!Array.isArray(parsed.users) || parsed.users.length === 0) {
+        parsed.users = createSeedUsers();
       }
       parsed.merchants = (parsed.merchants ?? []).map((m) => ({
         ...m,

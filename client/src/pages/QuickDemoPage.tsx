@@ -1,11 +1,15 @@
-import { Link } from "react-router-dom";
-import { Play, RotateCcw, Sliders, Store } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, RotateCcw, Sliders, Store, Wallet } from "lucide-react";
 import { PageSkeleton } from "../components/Skeleton";
 import { useDemo } from "../DemoContext";
 
 export function QuickDemoPage() {
-  const { data, loading, error, reset } = useDemo();
-  if (loading) return <PageSkeleton rows={3} />;
+  const { data, loading, error, loginDemo, reset } = useDemo();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState<"customer" | "merchant" | null>(null);
+
+  if (loading) return <PageSkeleton rows={2} />;
   if (error || !data) {
     return (
       <div className="page card">
@@ -16,51 +20,78 @@ export function QuickDemoPage() {
     );
   }
 
+  const enter = async (role: "customer" | "merchant") => {
+    setBusy(role);
+    try {
+      await loginDemo(role);
+      navigate(role === "merchant" ? "/merchant" : "/customer");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
-    <div className="page">
-      <div className="kicker">Quick Start</div>
-      <h1>Try UniPay in 3 Steps</h1>
-      <p className="lede">No login setup needed — preloaded with Jimma University Cafeteria &amp; Abebe Kebede.</p>
+    <div className="page" style={{ maxWidth: 820 }}>
+      <div className="kicker">Evaluator Access</div>
+      <h1>Explore UniPay Demo</h1>
+      <p className="lede">Launch either seeded role immediately or reset sandbox balances between runs.</p>
 
-      <div className="grid grid-3" style={{ marginTop: 20 }}>
+      <div className="grid grid-2" style={{ marginTop: 22 }}>
         <article className="card">
-          <div className="kicker">Step 1 · Merchant</div>
-          <h3>Create QR Request</h3>
-          <p className="muted small">Generate a 150 ETB cafeteria QR or payment link.</p>
-          <div className="actions">
-            <Link className="btn btn-navy" to="/merchant">
-              <Store size={15} aria-hidden="true" /> Open Merchant
-            </Link>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <Wallet size={20} color="#2563EB" aria-hidden="true" />
+            <h3 style={{ margin: 0 }}>Customer Demo</h3>
           </div>
-        </article>
-
-        <article className="card">
-          <div className="kicker">Step 2 · Customer</div>
-          <h3>Pay 150 ETB Sample</h3>
-          <p className="muted small">Pick a provider, check the fee, and approve safely.</p>
+          <div className="mono small muted">customer@unipay.demo · Demo@123</div>
+          <p className="small muted" style={{ marginTop: 8 }}>
+            Access the customer payment experience.
+          </p>
           <div className="actions">
-            <Link
+            <button
+              type="button"
               className="btn btn-primary"
-              to={data.sampleRequestId ? `/pay/${data.sampleRequestId}` : "/customer"}
+              disabled={busy !== null}
+              onClick={() => void enter("customer")}
             >
-              <Play size={15} aria-hidden="true" /> Pay 150 ETB
-            </Link>
-          </div>
-        </article>
-
-        <article className="card">
-          <div className="kicker">Step 3 · Sandbox</div>
-          <h3>Test Failure &amp; Reset</h3>
-          <p className="muted small">Adjust fees, test declines, or inspect Open Payments.</p>
-          <div className="actions">
-            <Link className="btn" to="/simulator">
-              <Sliders size={15} aria-hidden="true" /> Providers
-            </Link>
-            <button type="button" className="btn" onClick={() => void reset()}>
-              <RotateCcw size={15} aria-hidden="true" /> Reset
+              {busy === "customer" ? "Signing in…" : "Continue as Customer"}{" "}
+              <ArrowRight size={15} aria-hidden="true" />
             </button>
           </div>
         </article>
+
+        <article className="card">
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <Store size={20} color="#101B35" aria-hidden="true" />
+            <h3 style={{ margin: 0 }}>Merchant Demo</h3>
+          </div>
+          <div className="mono small muted">merchant@unipay.demo · Demo@123</div>
+          <p className="small muted" style={{ marginTop: 8 }}>
+            Access the merchant payment dashboard.
+          </p>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn btn-navy"
+              disabled={busy !== null}
+              onClick={() => void enter("merchant")}
+            >
+              {busy === "merchant" ? "Signing in…" : "Continue as Merchant"}{" "}
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <div className="card-subtle" style={{ marginTop: 18, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+        <span className="small muted">Need to restart the 150 ETB test or simulate declined payments?</span>
+        <div style={{ display: "flex", gap: 8 }}>
+          <Link className="btn" to="/simulator">
+            <Sliders size={15} aria-hidden="true" /> Sandbox Controls
+          </Link>
+          <button type="button" className="btn" onClick={() => void reset()}>
+            <RotateCcw size={15} aria-hidden="true" /> Reset All Data
+          </button>
+        </div>
       </div>
     </div>
   );

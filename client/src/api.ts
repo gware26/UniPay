@@ -5,14 +5,29 @@ import type {
   MerchantSummary,
   PaymentRequest,
   Provider,
+  PublicUserAccount,
   SimulatedEvent,
   TransactionRecord,
+  UserRole,
 } from "./types";
 
+let authToken: string | null = null;
+
+export function setApiAuthToken(token: string | null) {
+  authToken = token;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
   const res = await fetch(path, {
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     ...init,
+    headers,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -29,6 +44,15 @@ export interface TxFilterParams {
   dateFrom?: string;
 }
 
+export interface AuthResponse {
+  ok: boolean;
+  token: string;
+  user: PublicUserAccount;
+  role: UserRole;
+  account: Customer | Merchant;
+  simulated: boolean;
+}
+
 export const api = {
   health: () => request<{ ok: boolean; mode: string }>("/api/health"),
   demo: () => request<DemoPayload>("/api/demo"),
@@ -42,8 +66,34 @@ export const api = {
       "/api/demo/config",
       { method: "PATCH", body: JSON.stringify(body) },
     ),
-  authLogin: (body: { role: "customer" | "merchant"; id: string }) =>
-    request<{ ok: boolean; token: string; role: "customer" | "merchant" }>("/api/auth/login", {
+  authLoginEmail: (body: { email: string; password: string; rememberMe?: boolean }) =>
+    request<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  authRegister: (body: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    password: string;
+    accountType: UserRole;
+    businessName?: string;
+    businessCategory?: string;
+    businessLocation?: string;
+    settlementProviderId?: string;
+  }) =>
+    request<AuthResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  authDemo: (role: UserRole) =>
+    request<AuthResponse>("/api/auth/demo", {
+      method: "POST",
+      body: JSON.stringify({ role }),
+    }),
+  authMe: () => request<{ ok: boolean; user: PublicUserAccount }>("/api/auth/me"),
+  authLogin: (body: { role: UserRole; id: string }) =>
+    request<AuthResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(body),
     }),

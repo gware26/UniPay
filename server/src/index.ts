@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import { z } from "zod";
 import { JsonStore } from "./store.js";
+import { AuthService } from "./services/auth.js";
 import { HttpError, PaymentServices, PROTOTYPE_DISCLAIMER } from "./services/payments.js";
 import { OpenPaymentsTestnetService } from "./services/openPaymentsTestnet.js";
 import { SEEDED_IDS } from "./seed.js";
@@ -18,7 +19,25 @@ const DEMO_PROCESS_DELAY_MS = Number(process.env.DEMO_PROCESS_DELAY_MS ?? 1400);
 
 const store = new JsonStore(DEMO_FEE_ETB, DEMO_PROCESS_DELAY_MS, PUBLIC_APP_URL);
 const payments = new PaymentServices(store, PUBLIC_APP_URL);
+const auth = new AuthService(store, payments);
 const opTestnet = new OpenPaymentsTestnetService(payments.notifications);
+
+function bearerToken(req: express.Request): string | undefined {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) return undefined;
+  return header.slice(7).trim();
+}
+
+function assertRoleIfToken(req: express.Request, role: "customer" | "merchant") {
+  const token = bearerToken(req);
+  if (!token) return null;
+  const user = auth.fromToken(token);
+  if (!user) throw new HttpError(401, "Session expired or invalid. Please sign in again.");
+  if (user.role !== role) {
+    throw new HttpError(403, `Forbidden: ${role} account required for this action.`);
+  }
+  return user;
+}
 
 function requestBaseUrl(req: express.Request): string {
   if (process.env.PUBLIC_APP_URL && !process.env.VERCEL) {
@@ -77,28 +96,74 @@ app.get("/api/demo", (_req, res) => {
 
 app.post("/api/auth/login", (req, res, next) => {
   try {
-    const body = z
+    const emailBody = z
+      .object({
+        email: z.string().email(),
+        password: z.string().min(1),
+        rememberMe: z.boolean().optional(),
+      })
+      .safeParse(req.body);
+
+    if (emailBody.success) {
+      res.json(auth.loginWithEmail(emailBody.data));
+      return;
+    }
+
+    const legacyBody = z
       .object({
         role: z.enum(["customer", "merchant"]),
         id: z.string().min(1),
       })
+      .safeParse(req.body);
+
+    if (legacyBody.success) {
+      res.json(auth.loginSeededLegacy(legacyBody.data.role, legacyBody.data.id));
+      return;
+    }
+
+    throw new HttpError(400, "Please provide a valid email address and password.");
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/auth/register", (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        fullName: z.string().trim().min(2, "Full name is required (at least 2 characters)").max(80),
+        email: z.string().trim().email("Enter a valid email address"),
+        phone: z.string().trim().max(24).optional(),
+        password: z.string().min(6, "Password must be at least 6 characters").max(128),
+        accountType: z.enum(["customer", "merchant"]),
+        businessName: z.string().trim().max(80).optional(),
+        businessCategory: z.string().trim().max(60).optional(),
+        businessLocation: z.string().trim().max(120).optional(),
+        settlementProviderId: z.string().optional(),
+      })
       .parse(req.body);
-    const account =
-      body.role === "customer" ? payments.customer(body.id) : payments.merchant(body.id);
-    const token = id("sess");
-    payments.notifications.emit(
-      "auth.session",
-      account.id,
-      `${body.role === "customer" ? "Customer" : "Merchant"} signed in: ${account.name}.`,
-    );
-    store.persist();
-    res.json({
-      ok: true,
-      token,
-      role: body.role,
-      account,
-      simulated: true,
-    });
+    res.status(201).json(auth.register(body));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/auth/demo", (req, res, next) => {
+  try {
+    const body = z.object({ role: z.enum(["customer", "merchant"]) }).parse(req.body);
+    res.json(auth.loginDemo(body.role));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/auth/me", (req, res, next) => {
+  try {
+    const token = bearerToken(req);
+    if (!token) throw new HttpError(401, "Authentication required");
+    const user = auth.fromToken(token);
+    if (!user) throw new HttpError(401, "Invalid or expired session");
+    res.json({ ok: true, user });
   } catch (err) {
     next(err);
   }
@@ -170,6 +235,7 @@ app.get("/api/merchants/:id", (req, res, next) => {
 
 app.get("/api/merchants/:id/summary", (req, res, next) => {
   try {
+    assertRoleIfToken(req, "merchant");
     res.json(payments.merchantSummary(req.params.id));
   } catch (err) {
     next(err);
@@ -178,6 +244,7 @@ app.get("/api/merchants/:id/summary", (req, res, next) => {
 
 app.get("/api/merchants/:id/transactions", (req, res, next) => {
   try {
+    assertRoleIfToken(req, "merchant");
     const query = z
       .object({
         providerId: z.string().optional(),
@@ -247,6 +314,7 @@ app.get("/api/customers/:id", (req, res, next) => {
 
 app.get("/api/customers/:id/transactions", (req, res, next) => {
   try {
+    assertRoleIfToken(req, "customer");
     res.json(payments.customerTransactions(req.params.id));
   } catch (err) {
     next(err);
@@ -255,6 +323,7 @@ app.get("/api/customers/:id/transactions", (req, res, next) => {
 
 app.post("/api/payment-requests", (req, res, next) => {
   try {
+    assertRoleIfToken(req, "merchant");
     const body = z
       .object({
         merchantId: z.string().min(1),
@@ -289,6 +358,7 @@ app.get("/api/receipts/:id", (req, res, next) => {
 
 app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
   try {
+    assertRoleIfToken(req, "customer");
     const body = z.object({ customerId: z.string().min(1) }).parse(req.body);
     const resolved = payments.resolve(req.params.id, body.customerId);
     res.json(payments.hydrate(resolved, requestBaseUrl(req)));
@@ -299,6 +369,7 @@ app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
 
 app.post("/api/payment-requests/:id/quote", (req, res, next) => {
   try {
+    assertRoleIfToken(req, "customer");
     const body = z
       .object({
         customerId: z.string().min(1),
@@ -325,6 +396,7 @@ app.post("/api/payment-requests/:id/cancel", (req, res, next) => {
 
 app.post("/api/payments/:id/authorize", async (req, res, next) => {
   try {
+    assertRoleIfToken(req, "customer");
     const body = z
       .object({
         customerId: z.string().min(1),

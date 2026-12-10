@@ -1,24 +1,83 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api } from "./api";
+import { api, setApiAuthToken, type AuthResponse } from "./api";
 import type { Locale } from "./i18n";
-import type { DemoPayload } from "./types";
+import type { DemoPayload, PublicUserAccount, UserRole } from "./types";
 
-const STORAGE_SESSION_KEY = "unipay_session_v2";
+const STORAGE_AUTH_KEY = "unipay_auth_v3";
 
 export interface UserSession {
-  role: "customer" | "merchant";
+  role: UserRole;
   id: string;
+  token: string;
+  user: PublicUserAccount;
+}
+
+interface StoredAuth {
+  token: string;
+  user: PublicUserAccount;
+}
+
+function loadStoredAuth(): StoredAuth | null {
+  try {
+    const raw =
+      localStorage.getItem(STORAGE_AUTH_KEY) ?? sessionStorage.getItem(STORAGE_AUTH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredAuth;
+    if (parsed?.token && parsed?.user?.profileId) {
+      setApiAuthToken(parsed.token);
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function saveStoredAuth(auth: StoredAuth | null, remember = true) {
+  setApiAuthToken(auth?.token ?? null);
+  try {
+    localStorage.removeItem(STORAGE_AUTH_KEY);
+    sessionStorage.removeItem(STORAGE_AUTH_KEY);
+    if (!auth) return;
+    const serialized = JSON.stringify(auth);
+    if (remember) {
+      localStorage.setItem(STORAGE_AUTH_KEY, serialized);
+    } else {
+      sessionStorage.setItem(STORAGE_AUTH_KEY, serialized);
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 interface DemoContextValue {
   data: DemoPayload | null;
   loading: boolean;
+  authReady: boolean;
   error: string | null;
   locale: Locale;
   session: UserSession | null;
+  user: PublicUserAccount | null;
   setLocale: (locale: Locale) => void;
-  loginAsCustomer: (id: string) => void;
-  loginAsMerchant: (id: string) => void;
+  loginWithEmail: (input: {
+    email: string;
+    password: string;
+    rememberMe?: boolean;
+  }) => Promise<AuthResponse>;
+  registerAccount: (input: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    password: string;
+    accountType: UserRole;
+    businessName?: string;
+    businessCategory?: string;
+    businessLocation?: string;
+    settlementProviderId?: string;
+  }) => Promise<AuthResponse>;
+  loginDemo: (role: UserRole) => Promise<AuthResponse>;
+  loginAsCustomer: (id: string) => Promise<void>;
+  loginAsMerchant: (id: string) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
   reset: () => Promise<void>;
@@ -35,29 +94,15 @@ const DemoContext = createContext<DemoContextValue | null>(null);
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [rawData, setRawData] = useState<DemoPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [locale, setLocale] = useState<Locale>("en");
-  const [session, setSession] = useState<UserSession | null>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_SESSION_KEY);
-      if (saved) return JSON.parse(saved) as UserSession;
-    } catch {
-      // ignore
-    }
-    return { role: "customer", id: "cst_abebe" };
-  });
+  const [authState, setAuthState] = useState<StoredAuth | null>(() => loadStoredAuth());
 
-  const persistSession = (next: UserSession | null) => {
-    setSession(next);
-    try {
-      if (next) {
-        localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(next));
-      } else {
-        localStorage.removeItem(STORAGE_SESSION_KEY);
-      }
-    } catch {
-      // ignore storage errors
-    }
+  const applyAuth = (res: AuthResponse, remember = true) => {
+    const next: StoredAuth = { token: res.token, user: res.user };
+    saveStoredAuth(next, remember);
+    setAuthState(next);
   };
 
   const refresh = async () => {
@@ -74,7 +119,32 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
+    const initial = loadStoredAuth();
+    if (!initial) {
+      setAuthReady(true);
+      return;
+    }
+    void api
+      .authMe()
+      .then((res) => {
+        const next: StoredAuth = { token: initial.token, user: res.user };
+        setAuthState(next);
+      })
+      .catch(() => {
+        saveStoredAuth(null);
+        setAuthState(null);
+      })
+      .finally(() => setAuthReady(true));
   }, []);
+
+  const session: UserSession | null = authState
+    ? {
+        role: authState.user.role,
+        id: authState.user.profileId,
+        token: authState.token,
+        user: authState.user,
+      }
+    : null;
 
   const data = useMemo<DemoPayload | null>(() => {
     if (!rawData) return null;
@@ -91,33 +161,57 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       customer: activeCustomer,
       merchant: activeMerchant,
     };
-  }, [rawData, session]);
+  }, [rawData, session?.role, session?.id]);
 
   const value = useMemo<DemoContextValue>(
     () => ({
       data,
       loading,
+      authReady,
       error,
       locale,
       session,
+      user: authState?.user ?? null,
       setLocale,
-      loginAsCustomer: (id) => {
-        persistSession({ role: "customer", id });
-        void api.authLogin({ role: "customer", id }).catch(() => undefined);
+      loginWithEmail: async (input) => {
+        const res = await api.authLoginEmail(input);
+        applyAuth(res, input.rememberMe ?? true);
+        await refresh();
+        return res;
       },
-      loginAsMerchant: (id) => {
-        persistSession({ role: "merchant", id });
-        void api.authLogin({ role: "merchant", id }).catch(() => undefined);
+      registerAccount: async (input) => {
+        const res = await api.authRegister(input);
+        applyAuth(res, true);
+        await refresh();
+        return res;
+      },
+      loginDemo: async (role) => {
+        const res = await api.authDemo(role);
+        applyAuth(res, true);
+        await refresh();
+        return res;
+      },
+      loginAsCustomer: async (id) => {
+        const res = id === "cst_abebe" ? await api.authDemo("customer") : await api.authLogin({ role: "customer", id });
+        applyAuth(res, true);
+        await refresh();
+      },
+      loginAsMerchant: async (id) => {
+        const res = id === "mch_ju_cafeteria" ? await api.authDemo("merchant") : await api.authLogin({ role: "merchant", id });
+        applyAuth(res, true);
+        await refresh();
       },
       logout: () => {
-        const currentId = session?.id;
-        persistSession(null);
+        const currentId = authState?.user.profileId;
+        saveStoredAuth(null);
+        setAuthState(null);
         void api.authLogout(currentId).catch(() => undefined);
       },
       refresh,
       reset: async () => {
         await api.reset();
-        persistSession({ role: "customer", id: "cst_abebe" });
+        const res = await api.authDemo("customer");
+        applyAuth(res, true);
         await refresh();
       },
       setOutcome: async (outcome) => {
@@ -129,7 +223,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         await refresh();
       },
     }),
-    [data, loading, error, locale, session],
+    [data, loading, authReady, error, locale, authState],
   );
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;

@@ -169,6 +169,21 @@ export interface SimulatedEvent {
   createdAt: string;
 }
 
+export type UserRole = "customer" | "merchant";
+export type MerchantVerificationStatus = "VERIFIED_DEMO" | "PENDING_REVIEW";
+
+export interface PublicUserAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  phone?: string;
+  role: UserRole;
+  profileId: string;
+  verificationStatus?: MerchantVerificationStatus;
+  isDemo: boolean;
+  createdAt: string;
+}
+
 export interface DemoPayload {
   merchant: Merchant;
   merchants: Merchant[];

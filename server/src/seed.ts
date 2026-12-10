@@ -1,5 +1,40 @@
+import crypto from "node:crypto";
 import { etbToAmount } from "./ids.js";
-import type { StoreData } from "./types.js";
+import type { StoreData, UserAccount } from "./types.js";
+
+function seedPasswordHash(password: string, saltHex: string): string {
+  const derived = crypto.scryptSync(password, saltHex, 64).toString("hex");
+  return `${saltHex}:${derived}`;
+}
+
+export function createSeedUsers(): UserAccount[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: "usr_demo_customer",
+      fullName: "Abebe Kebede",
+      email: "customer@unipay.demo",
+      phone: "+251911000101",
+      role: "customer",
+      profileId: "cst_abebe",
+      passwordHash: seedPasswordHash("Demo@123", "unipay_demo_salt_customer"),
+      isDemo: true,
+      createdAt: now,
+    },
+    {
+      id: "usr_demo_merchant",
+      fullName: "Jimma University Cafeteria",
+      email: "merchant@unipay.demo",
+      phone: "+251911000202",
+      role: "merchant",
+      profileId: "mch_ju_cafeteria",
+      passwordHash: seedPasswordHash("Demo@123", "unipay_demo_salt_merchant"),
+      verificationStatus: "VERIFIED_DEMO",
+      isDemo: true,
+      createdAt: now,
+    },
+  ];
+}
 
 export const SEEDED_IDS = {
   cafeteria: "mch_ju_cafeteria",
@@ -24,6 +59,7 @@ export function createSeed(
   const baseUrl = publicAppUrl.replace(/\/$/, "");
 
   return {
+    users: createSeedUsers(),
     demoConfig: {
       feeEtb,
       processDelayMs,

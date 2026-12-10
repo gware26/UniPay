@@ -18,7 +18,7 @@ import {
 import { useDemo } from "../DemoContext";
 import { UniPayMark } from "./BrandMotif";
 
-const PUBLIC_PATHS = new Set(["/", "/architecture", "/auth"]);
+const PUBLIC_PATHS = new Set(["/", "/architecture", "/login", "/register", "/auth"]);
 
 export function Layout() {
   const { data, session, logout } = useDemo();
@@ -39,7 +39,7 @@ export function Layout() {
   const onLogout = () => {
     logout();
     setDrawerOpen(false);
-    navigate("/auth");
+    navigate("/login");
   };
 
   const sandboxBar = (
@@ -119,14 +119,23 @@ export function Layout() {
                   </button>
                 </>
               ) : (
-                <Link
-                  to="/auth"
-                  className="btn btn-primary"
-                  style={{ minHeight: 38, padding: "6px 14px", fontSize: 13.5 }}
-                >
-                  <LogIn size={14} aria-hidden="true" />
-                  <span>Sign in</span>
-                </Link>
+                <>
+                  <Link
+                    to="/login"
+                    className="btn"
+                    style={{ minHeight: 38, padding: "6px 12px", fontSize: 13.5 }}
+                  >
+                    <LogIn size={14} aria-hidden="true" />
+                    <span>Sign in</span>
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="btn btn-primary"
+                    style={{ minHeight: 38, padding: "6px 14px", fontSize: 13.5 }}
+                  >
+                    <span>Create account</span>
+                  </Link>
+                </>
               )}
             </div>
           </div>
@@ -195,7 +204,7 @@ export function Layout() {
             {session && activeName ? (
               <>
                 <Link
-                  to="/auth"
+                  to="/login"
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -212,7 +221,7 @@ export function Layout() {
                       {activeName}
                     </div>
                     <div className="small muted" style={{ textTransform: "capitalize" }}>
-                      {session.role} · Switch
+                      {session.role} · Account
                     </div>
                   </div>
                 </Link>
@@ -221,7 +230,7 @@ export function Layout() {
                 </button>
               </>
             ) : (
-              <Link to="/auth" className="btn btn-primary" style={{ width: "100%" }}>
+              <Link to="/login" className="btn btn-primary" style={{ width: "100%" }}>
                 <LogIn size={15} aria-hidden="true" /> Sign in
               </Link>
             )}
@@ -241,7 +250,7 @@ export function Layout() {
                   <span>Log out</span>
                 </button>
               ) : (
-                <Link to="/auth" className="chip" style={{ textDecoration: "none" }}>
+                <Link to="/login" className="chip" style={{ textDecoration: "none" }}>
                   <LogIn size={13} aria-hidden="true" />
                   <span>Sign in</span>
                 </Link>

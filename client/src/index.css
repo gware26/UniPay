@@ -1226,6 +1226,117 @@ h3 {
   }
 }
 
+/* Split-Screen Authentication Layout (/login, /register) */
+.auth-viewport {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  min-height: calc(100vh - 104px);
+  width: 100%;
+}
+
+.auth-brand-pane {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-navy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 40px;
+}
+
+.auth-form-pane {
+  background: var(--color-background);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 24px 64px;
+}
+
+.auth-card {
+  width: min(468px, 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 30px;
+  box-shadow: var(--shadow-sm);
+  animation: fadeUp 220ms var(--ease);
+}
+
+.auth-mobile-brand {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-family: var(--font-display);
+  color: var(--color-navy);
+}
+
+.pw-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pw-wrap input {
+  padding-right: 42px;
+}
+
+.pw-toggle {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.pw-toggle:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-navy);
+}
+
+.demo-box {
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+}
+
+.demo-account-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+@media (max-width: 920px) {
+  .auth-viewport {
+    grid-template-columns: 1fr;
+  }
+  .auth-brand-pane {
+    display: none;
+  }
+  .auth-mobile-brand {
+    display: inline-flex;
+  }
+  .auth-form-pane {
+    padding: 24px 16px 56px;
+  }
+  .auth-card {
+    padding: 22px 18px;
+  }
+}
+
 /* Mobile Breakpoint (<= 768px) */
 @media (max-width: 768px) {
   .pub-nav-links-desktop {

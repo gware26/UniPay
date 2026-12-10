@@ -20,7 +20,7 @@ const STEP_LIST: { key: Step; label: string }[] = [
 
 export function PayPage() {
   const { id = "" } = useParams();
-  const { data, refresh } = useDemo();
+  const { data, session, loginDemo, refresh } = useDemo();
   const navigate = useNavigate();
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -31,6 +31,7 @@ export function PayPage() {
   const [busy, setBusy] = useState(false);
 
   const currentStepIndex = STEP_LIST.findIndex((s) => s.key === step);
+  const isCustomer = session?.role === "customer";
 
   useEffect(() => {
     void api.providers().then((list) => {
@@ -41,7 +42,7 @@ export function PayPage() {
   }, [data?.customer.defaultProviderId]);
 
   useEffect(() => {
-    if (!id || !data) return;
+    if (!id || !data || !isCustomer) return;
     setError(null);
     setDuplicateTestMsg(null);
     void (async () => {
@@ -66,7 +67,7 @@ export function PayPage() {
         setError(err instanceof Error ? err.message : "Could not load payment request");
       }
     })();
-  }, [id, data?.customer.id]);
+  }, [id, data?.customer.id, isCustomer]);
 
   useEffect(() => {
     if (step !== "processing" || !request) return;
@@ -155,6 +156,35 @@ export function PayPage() {
       setDuplicateTestMsg(`Duplicate protection active: ${msg}`);
     }
   };
+
+  if (!isCustomer) {
+    return (
+      <div className="page card" style={{ maxWidth: 500 }}>
+        <div className="kicker">Customer Checkout</div>
+        <h1>{session?.role === "merchant" ? "Switch to Customer to Pay" : "Sign in to Pay"}</h1>
+        <p className="muted">
+          Authorizing payments requires a customer account. Sign in or continue with the customer
+          demo account.
+        </p>
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void loginDemo("customer").finally(() => setBusy(false));
+            }}
+          >
+            Continue as Customer Demo
+          </button>
+          <Link className="btn" to={`/login?next=${encodeURIComponent(`/pay/${id}`)}`}>
+            Sign in with Email
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (error && !request) {
     return (

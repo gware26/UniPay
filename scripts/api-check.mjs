@@ -133,7 +133,7 @@ async function main() {
     throw new Error("expected simulated events");
   }
 
-  // Verify merchant creation endpoint
+  // Verify merchant & customer creation endpoints
   const newMerchant = await call("/api/merchants", {
     method: "POST",
     body: JSON.stringify({
@@ -144,8 +144,18 @@ async function main() {
   });
   if (!newMerchant.id) throw new Error("expected new merchant id");
 
+  const newCustomer = await call("/api/customers", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Hanna Tadesse",
+      campus: "Jimma University",
+      defaultProviderId: "prv_cbe",
+    }),
+  });
+  if (!newCustomer.id) throw new Error("expected new customer id");
+
   await call("/api/demo/reset", { method: "POST" });
-  console.log("API checks passed: seed, fee config, two-step success, duplicate, failure, cancel, events, merchants");
+  console.log("API checks passed: seed, fee config, two-step success, duplicate, failure, cancel, events, merchants, customers");
 }
 
 main().catch((err) => {

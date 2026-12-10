@@ -11,6 +11,7 @@ import { MerchantPage } from "./pages/MerchantPage";
 import { AssistedAccessPage } from "./pages/AssistedAccessPage";
 import { SimulatorPage } from "./pages/SimulatorPage";
 import { ArchitecturePage } from "./pages/ArchitecturePage";
+import { AuthPage } from "./pages/AuthPage";
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/pay/:id" element={<PayPage />} />
         <Route path="/receipt/:id" element={<ReceiptPage />} />
         <Route path="/architecture" element={<ArchitecturePage />} />
+        <Route path="/auth" element={<AuthPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -42,6 +42,7 @@ export function Layout() {
           <NavLink to="/assisted">Assisted</NavLink>
           <NavLink to="/simulator">Simulator</NavLink>
           <NavLink to="/architecture">Architecture</NavLink>
+          <NavLink to="/auth">Sign in</NavLink>
         </nav>
       </header>
       <main id="main" tabIndex={-1}>

@@ -419,6 +419,36 @@ export class PaymentServices {
     return this.store.data.merchants;
   }
 
+  customers(): Customer[] {
+    return this.store.data.customers;
+  }
+
+  createCustomer(input: {
+    name: string;
+    campus: string;
+    defaultProviderId: string;
+  }): Customer {
+    this.provider(input.defaultProviderId);
+    const name = input.name.trim();
+    const campus = input.campus.trim();
+    if (!name || !campus) throw new HttpError(400, "Name and campus are required");
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "")
+      .slice(0, 24);
+    const customer: Customer = {
+      id: id("cst"),
+      name,
+      campus,
+      paymentPointer: `$unipay.demo/${slug || "student"}-${id("u").slice(2, 6)}`,
+      defaultProviderId: input.defaultProviderId,
+    };
+    this.store.data.customers.push(customer);
+    this.store.persist();
+    return customer;
+  }
+
   createMerchant(input: {
     name: string;
     location: string;

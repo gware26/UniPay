@@ -43,6 +43,9 @@ export const api = {
     destinationProviderId: string;
   }) => request<Merchant>("/api/merchants", { method: "POST", body: JSON.stringify(body) }),
   merchant: (id: string) => request<Merchant>(`/api/merchants/${id}`),
+  customers: () => request<Customer[]>("/api/customers"),
+  createCustomer: (body: { name: string; campus: string; defaultProviderId: string }) =>
+    request<Customer>("/api/customers", { method: "POST", body: JSON.stringify(body) }),
   customer: (id: string) => request<Customer>(`/api/customers/${id}`),
   merchantRequests: (id: string) => request<PaymentRequest[]>(`/api/merchants/${id}/payment-requests`),
   merchantTx: (id: string) => request<TransactionRecord[]>(`/api/merchants/${id}/transactions`),

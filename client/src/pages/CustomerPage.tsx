@@ -71,6 +71,9 @@ export function CustomerPage() {
         <Link className="btn" to="/assisted">
           Assisted access
         </Link>
+        <Link className="btn" to="/auth">
+          Switch account
+        </Link>
       </div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>

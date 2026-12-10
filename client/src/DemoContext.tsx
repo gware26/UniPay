@@ -3,12 +3,15 @@ import { api } from "./api";
 import type { Locale } from "./i18n";
 import type { DemoPayload } from "./types";
 
+const STORAGE_CUSTOMER_KEY = "unipay_demo_customer_id";
+
 interface DemoContextValue {
   data: DemoPayload | null;
   loading: boolean;
   error: string | null;
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  setActiveCustomerId: (id: string) => void;
   refresh: () => Promise<void>;
   reset: () => Promise<void>;
   setOutcome: (outcome: "success" | "failure") => Promise<void>;
@@ -22,16 +25,32 @@ interface DemoContextValue {
 const DemoContext = createContext<DemoContextValue | null>(null);
 
 export function DemoProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<DemoPayload | null>(null);
+  const [rawData, setRawData] = useState<DemoPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [locale, setLocale] = useState<Locale>("en");
+  const [activeCustomerId, setActiveCustomerIdState] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(STORAGE_CUSTOMER_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  const setActiveCustomerId = (id: string) => {
+    setActiveCustomerIdState(id);
+    try {
+      localStorage.setItem(STORAGE_CUSTOMER_KEY, id);
+    } catch {
+      // ignore storage failure
+    }
+  };
 
   const refresh = async () => {
     try {
       setError(null);
       const next = await api.demo();
-      setData(next);
+      setRawData(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load demo");
     } finally {
@@ -43,6 +62,16 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, []);
 
+  const data = useMemo<DemoPayload | null>(() => {
+    if (!rawData) return null;
+    const selectedCustomer =
+      rawData.customers?.find((c) => c.id === activeCustomerId) ?? rawData.customer;
+    return {
+      ...rawData,
+      customer: selectedCustomer,
+    };
+  }, [rawData, activeCustomerId]);
+
   const value = useMemo<DemoContextValue>(
     () => ({
       data,
@@ -50,9 +79,16 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       error,
       locale,
       setLocale,
+      setActiveCustomerId,
       refresh,
       reset: async () => {
         await api.reset();
+        setActiveCustomerIdState(null);
+        try {
+          localStorage.removeItem(STORAGE_CUSTOMER_KEY);
+        } catch {
+          // ignore
+        }
         await refresh();
       },
       setOutcome: async (outcome) => {

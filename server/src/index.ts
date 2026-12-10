@@ -56,7 +56,9 @@ app.get("/api/demo", (_req, res) => {
     null;
   res.json({
     merchant,
+    merchants: payments.merchants(),
     customer,
+    customers: payments.customers(),
     providers: payments.providers(),
     demoConfig: store.data.demoConfig,
     adapter: payments.adapterInfo,
@@ -134,6 +136,25 @@ app.get("/api/merchants/:id/payment-requests", (req, res, next) => {
   try {
     const base = requestBaseUrl(req);
     res.json(payments.merchantRequests(req.params.id).map((r) => payments.hydrate(r, base)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/customers", (_req, res) => {
+  res.json(payments.customers());
+});
+
+app.post("/api/customers", (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        name: z.string().min(2).max(80),
+        campus: z.string().min(2).max(120),
+        defaultProviderId: z.string().min(1),
+      })
+      .parse(req.body);
+    res.status(201).json(payments.createCustomer(body));
   } catch (err) {
     next(err);
   }

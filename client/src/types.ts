@@ -132,7 +132,9 @@ export interface SimulatedEvent {
 
 export interface DemoPayload {
   merchant: Merchant;
+  merchants: Merchant[];
   customer: Customer;
+  customers: Customer[];
   providers: Provider[];
   demoConfig: {
     feeEtb: number;

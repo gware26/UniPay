@@ -388,8 +388,8 @@ export function PayPage() {
             </strong>
           </div>
           <p className="small muted">
-            Fee is a configurable demo value, not an actual CBE or Telebirr tariff. Authorization is
-            simulated — UniPay never asks for a bank PIN, password, or OTP.
+            Fee is a configurable sandbox value, not an actual bank or mobile wallet tariff.
+            Authorization is simulated — UniPay never asks for a bank PIN, password, or OTP.
           </p>
           {error && (
             <p className="error" role="alert">

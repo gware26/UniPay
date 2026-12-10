@@ -13,7 +13,7 @@ export function ReceiptPage() {
 
   useEffect(() => {
     void api
-      .getRequest(id)
+      .receipt(id)
       .then(setRequest)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Not found"));
   }, [id]);
@@ -64,6 +64,12 @@ export function ReceiptPage() {
           <span>Merchant</span>
           <strong>{request.merchant.name}</strong>
         </div>
+        {request.customer && (
+          <div className="row">
+            <span>Customer</span>
+            <span>{request.customer.name}</span>
+          </div>
+        )}
         <div className="row">
           <span>Description</span>
           <span>{request.description}</span>
@@ -96,6 +102,12 @@ export function ReceiptPage() {
           <span>Date &amp; time</span>
           <span>{when(request.processedAt ?? request.updatedAt)}</span>
         </div>
+        {request.providerTrace && (
+          <div className="row">
+            <span>Provider adapter</span>
+            <span className="mono small">{request.providerTrace.adapter}</span>
+          </div>
+        )}
         {request.incomingPayment && (
           <div className="row">
             <span>Simulated incoming payment</span>

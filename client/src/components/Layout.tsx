@@ -25,11 +25,12 @@ export function Layout() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <div className="banner" role="region" aria-label="Simulation disclaimer">
+      <div className="banner" role="region" aria-label="Prototype disclaimer">
         <span>
           <ShieldAlert size={14} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6 }} />
-          <strong>SIMULATED PROTOTYPE.</strong> No real money is transferred. CBE and Telebirr are
-          illustrative examples, not live integrations.
+          <strong>PROTOTYPE ENVIRONMENT.</strong> UniPay Ethiopia is a prototype demonstration.
+          Payment providers and transactions shown in this environment are simulated unless
+          explicitly identified as real, approved integrations.
         </span>
         <Link to="/simulator" className="chip" style={{ textDecoration: "none" }}>
           <Sliders size={13} aria-hidden="true" />

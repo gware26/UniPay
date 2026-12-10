@@ -3,7 +3,7 @@ import { api } from "./api";
 import type { Locale } from "./i18n";
 import type { DemoPayload } from "./types";
 
-const STORAGE_SESSION_KEY = "unipay_session_v1";
+const STORAGE_SESSION_KEY = "unipay_session_v2";
 
 export interface UserSession {
   role: "customer" | "merchant";
@@ -101,9 +101,19 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       locale,
       session,
       setLocale,
-      loginAsCustomer: (id) => persistSession({ role: "customer", id }),
-      loginAsMerchant: (id) => persistSession({ role: "merchant", id }),
-      logout: () => persistSession(null),
+      loginAsCustomer: (id) => {
+        persistSession({ role: "customer", id });
+        void api.authLogin({ role: "customer", id }).catch(() => undefined);
+      },
+      loginAsMerchant: (id) => {
+        persistSession({ role: "merchant", id });
+        void api.authLogin({ role: "merchant", id }).catch(() => undefined);
+      },
+      logout: () => {
+        const currentId = session?.id;
+        persistSession(null);
+        void api.authLogout(currentId).catch(() => undefined);
+      },
       refresh,
       reset: async () => {
         await api.reset();

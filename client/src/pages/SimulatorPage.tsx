@@ -118,7 +118,7 @@ export function SimulatorPage() {
               onChange={(e) => setFeeInput(e.target.value)}
             />
             <span className="small muted">
-              Configurable for demo quotes only. Does not reflect real CBE or Telebirr tariffs.
+              Configurable for sandbox quotes only. Does not reflect real provider tariffs.
             </span>
           </div>
 
@@ -230,10 +230,10 @@ export function SimulatorPage() {
         </h3>
         <div className="grid grid-2" style={{ marginTop: 10 }}>
           <div>
-            <strong>Scenario A — Success</strong>
+            <strong>Scenario A — Multi-Provider Success</strong>
             <p className="small muted">
-              Keep outcome on Success, open Merchant or the sample 150 ETB request, select CBE,
-              review quote, approve, and watch status settle to Paid.
+              Keep outcome on Success, pay one request via Demo Bank A and another via Demo Wallet
+              B, and see both appear in the Merchant reconciliation view.
             </p>
           </div>
           <div>

@@ -1,12 +1,23 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, CheckSquare, Copy, Download, ExternalLink, PlusCircle, QrCode } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  Check,
+  CheckSquare,
+  Copy,
+  Download,
+  ExternalLink,
+  PlusCircle,
+  QrCode,
+  Search,
+} from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
 import { StatusBadge } from "../components/StatusBadge";
-import type { Merchant, PaymentRequest, TransactionRecord } from "../types";
+import type { Merchant, MerchantSummary, PaymentRequest, TransactionRecord } from "../types";
 
 export function MerchantPage() {
   const { data, session } = useDemo();
@@ -20,8 +31,15 @@ export function MerchantPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [requests, setRequests] = useState<PaymentRequest[]>([]);
   const [txs, setTxs] = useState<TransactionRecord[]>([]);
+  const [summary, setSummary] = useState<MerchantSummary | null>(null);
   const [copied, setCopied] = useState(false);
-  const [reconciledIds, setReconciledIds] = useState<Record<string, boolean>>({});
+
+  // Transaction filters (Scenario 5)
+  const [filterQuery, setFilterQuery] = useState("");
+  const [filterProvider, setFilterProvider] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterMinAmount, setFilterMinAmount] = useState("");
+  const [filterDateFrom, setFilterDateFrom] = useState("");
 
   useEffect(() => {
     void api.merchants().then(setMerchants);
@@ -32,9 +50,20 @@ export function MerchantPage() {
   }, [data, merchantId]);
 
   const load = async (id: string) => {
-    const [r, t] = await Promise.all([api.merchantRequests(id), api.merchantTx(id)]);
+    const [r, t, s] = await Promise.all([
+      api.merchantRequests(id),
+      api.merchantTx(id, {
+        providerId: filterProvider || undefined,
+        status: filterStatus || undefined,
+        q: filterQuery || undefined,
+        minAmount: filterMinAmount || undefined,
+        dateFrom: filterDateFrom || undefined,
+      }),
+      api.merchantSummary(id),
+    ]);
     setRequests(r);
     setTxs(t);
+    setSummary(s);
     setSelectedId((prev) => prev ?? r[0]?.id ?? null);
   };
 
@@ -43,7 +72,7 @@ export function MerchantPage() {
     void load(merchantId);
     const timer = setInterval(() => void load(merchantId), 2000);
     return () => clearInterval(timer);
-  }, [merchantId]);
+  }, [merchantId, filterProvider, filterStatus, filterQuery, filterMinAmount, filterDateFrom]);
 
   const merchant = useMemo(
     () => merchants.find((m) => m.id === merchantId) ?? data?.merchant,
@@ -60,28 +89,10 @@ export function MerchantPage() {
     [requests],
   );
 
-  const successfulTxs = useMemo(() => txs.filter((t) => t.status === "SUCCEEDED"), [txs]);
-  const failedOrCancelledTxs = useMemo(() => txs.filter((t) => t.status !== "SUCCEEDED"), [txs]);
-  const settledVolume = useMemo(
-    () => successfulTxs.reduce((sum, t) => sum + t.receiveAmountEtb, 0),
-    [successfulTxs],
+  const maxProviderVol = useMemo(
+    () => Math.max(1, ...(summary?.byProvider.map((p) => p.volumeEtb) ?? [1])),
+    [summary],
   );
-
-  const channelBreakdown = useMemo(() => {
-    const map = new Map<
-      string,
-      { channel: string; count: number; netEtb: number; feeEtb: number }
-    >();
-    for (const tx of successfulTxs) {
-      const key = tx.sourceProviderName || tx.sourceProviderId;
-      const cur = map.get(key) ?? { channel: key, count: 0, netEtb: 0, feeEtb: 0 };
-      cur.count += 1;
-      cur.netEtb += tx.receiveAmountEtb;
-      cur.feeEtb += tx.feeEtb;
-      map.set(key, cur);
-    }
-    return Array.from(map.values());
-  }, [successfulTxs]);
 
   const onCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -116,8 +127,17 @@ export function MerchantPage() {
     setCopied(true);
   };
 
-  const toggleReconciled = (txId: string) => {
-    setReconciledIds((prev) => ({ ...prev, [txId]: !prev[txId] }));
+  const toggleReconciled = async (tx: TransactionRecord) => {
+    try {
+      const updated = await api.reconcileTx(tx.id, !tx.reconciled);
+      setTxs((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      if (merchantId) {
+        const s = await api.merchantSummary(merchantId);
+        setSummary(s);
+      }
+    } catch {
+      // ignore
+    }
   };
 
   const exportCsv = () => {
@@ -125,8 +145,9 @@ export function MerchantPage() {
       "Transaction ID",
       "Request ID",
       "Merchant Reference",
+      "Customer",
       "Description",
-      "Source Channel",
+      "Source Provider",
       "Destination Rail",
       "Net Merchant ETB",
       "Illustrative Fee ETB",
@@ -139,6 +160,7 @@ export function MerchantPage() {
       t.id,
       t.paymentRequestId,
       t.merchantReference,
+      `"${t.customerName.replace(/"/g, '""')}"`,
       `"${t.description.replace(/"/g, '""')}"`,
       t.sourceProviderName,
       t.destinationProviderName,
@@ -146,7 +168,7 @@ export function MerchantPage() {
       t.feeEtb.toFixed(2),
       t.debitAmountEtb.toFixed(2),
       t.status,
-      reconciledIds[t.id] ? "YES" : "NO",
+      t.reconciled ? "YES" : "NO",
       t.createdAt,
     ]);
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -182,25 +204,25 @@ export function MerchantPage() {
 
   return (
     <div className="page">
-      <div className="kicker">Merchant workspace · Unified Settlement &amp; Reconciliation</div>
+      <div className="kicker">Merchant Dashboard · Unified Coordination &amp; Reconciliation</div>
       <h1>{merchant?.name ?? "Merchant"}</h1>
       <p className="muted" style={{ margin: 0 }}>
-        Payment identity: <span className="mono">{merchant?.paymentPointer}</span> ·{" "}
-        {merchant?.location}
+        <span>{merchant?.category}</span> · <span>{merchant?.location}</span> · Payment identity:{" "}
+        <span className="mono">{merchant?.paymentPointer}</span>
       </p>
 
-      <div className="kpi-grid" aria-label="Merchant summary">
+      <div className="kpi-grid" aria-label="Daily and monthly merchant summaries">
         <div className="kpi">
           <div className="kpi-label">Pending requests</div>
-          <div className="kpi-value">{pendingRequests.length}</div>
+          <div className="kpi-value">{summary?.pendingRequestsCount ?? pendingRequests.length}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">Confirmed payments</div>
-          <div className="kpi-value">{successfulTxs.length}</div>
+          <div className="kpi-label">Today ({summary?.daily.count ?? 0} paid)</div>
+          <div className="kpi-value">{etb(summary?.daily.volumeEtb ?? 0)}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">Unified settled volume</div>
-          <div className="kpi-value">{etb(settledVolume)}</div>
+          <div className="kpi-label">This month ({summary?.monthly.count ?? 0} paid)</div>
+          <div className="kpi-value">{etb(summary?.monthly.volumeEtb ?? 0)}</div>
         </div>
       </div>
 
@@ -281,7 +303,7 @@ export function MerchantPage() {
               </div>
               <p className="small muted" style={{ marginTop: 12 }}>
                 QR identifies this payment request. It is not a payment network. Status updates only
-                after simulated provider confirmation.
+                after provider adapter confirmation.
               </p>
               <p className="mono small">{activeRequest.paymentLink}</p>
               <div className="actions">
@@ -318,68 +340,148 @@ export function MerchantPage() {
         </div>
       </div>
 
-      <section className="card" style={{ marginTop: 20 }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            flexWrap: "wrap",
-            marginBottom: 10,
-          }}
-        >
-          <div>
-            <h3 style={{ margin: 0 }}>Channel reconciliation &amp; reports</h3>
-            <p className="small muted" style={{ margin: "4px 0 0" }}>
-              Payments from different customer sources appear in one unified ledger for
-              reconciliation.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn"
-            disabled={txs.length === 0}
-            onClick={exportCsv}
-          >
-            <Download size={15} aria-hidden="true" /> Export reconciliation CSV
-          </button>
-        </div>
-
-        {channelBreakdown.length === 0 ? (
-          <p className="muted small">
-            Complete a payment from Bank A (CBE example) or Wallet B (Telebirr example) to see
-            multi-channel reconciliation totals.
+      <div className="grid grid-2" style={{ marginTop: 20 }}>
+        <section className="card">
+          <h3>
+            <BarChart3 size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            Provider channel analytics &amp; reconciliation
+          </h3>
+          <p className="small muted">
+            Payments from Demo Bank A and Demo Wallet B converge in one merchant ledger (
+            {summary?.reconciledCount ?? 0} of {summary?.succeededCount ?? 0} paid reconciled).
           </p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Customer funding channel</th>
-                  <th>Paid count</th>
-                  <th>Net merchant ETB</th>
-                  <th>Disclosed fees</th>
-                </tr>
-              </thead>
-              <tbody>
-                {channelBreakdown.map((row) => (
-                  <tr key={row.channel}>
-                    <td>
-                      <strong>{row.channel}</strong>
-                    </td>
-                    <td className="num">{row.count}</td>
-                    <td className="num">
-                      <strong>{etb(row.netEtb)}</strong>
-                    </td>
-                    <td className="num muted">{etb(row.feeEtb)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+          {!summary || summary.byProvider.length === 0 ? (
+            <p className="muted small">
+              Complete a payment from Demo Bank A or Demo Wallet B to view channel volume bars and
+              reconciliation totals.
+            </p>
+          ) : (
+            <>
+              <div
+                style={{ display: "grid", gap: 12, marginTop: 14 }}
+                role="img"
+                aria-label="Bar chart of settled ETB volume by provider channel"
+              >
+                {summary.byProvider.map((row) => {
+                  const pct = Math.max(8, Math.round((row.volumeEtb / maxProviderVol) * 100));
+                  return (
+                    <div key={row.providerId}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                        <strong>
+                          {row.providerName} ({row.count} paid)
+                        </strong>
+                        <span className="num">{etb(row.volumeEtb)}</span>
+                      </div>
+                      <div
+                        style={{
+                          height: 10,
+                          borderRadius: 999,
+                          background: "var(--color-surface-muted)",
+                          marginTop: 4,
+                          overflow: "hidden",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: "100%",
+                            borderRadius: 999,
+                            background:
+                              row.providerId === "prv_wallet_b"
+                                ? "var(--color-navy)"
+                                : "var(--color-primary)",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="table-wrap" style={{ marginTop: 16 }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Channel</th>
+                      <th>Count</th>
+                      <th>Net ETB</th>
+                      <th>Fees ETB</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.byProvider.map((row) => (
+                      <tr key={row.providerId}>
+                        <td>{row.providerName}</td>
+                        <td className="num">{row.count}</td>
+                        <td className="num">{etb(row.volumeEtb)}</td>
+                        <td className="num muted">{etb(row.feesEtb)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          <div className="actions">
+            <button type="button" className="btn" disabled={txs.length === 0} onClick={exportCsv}>
+              <Download size={15} aria-hidden="true" /> Export reconciliation CSV
+            </button>
           </div>
-        )}
-      </section>
+        </section>
+
+        <section className="card">
+          <h3>
+            <Activity size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            Connected provider adapters
+          </h3>
+          <p className="small muted">
+            Status of configured adapters in <code>ProviderRegistry</code>. External Ethiopian rails
+            remain disconnected until approved partnerships exist.
+          </p>
+          <div className="grid" style={{ marginTop: 10 }}>
+            {(data?.providers ?? []).map((p) => (
+              <div
+                key={p.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: "10px 12px",
+                  borderRadius: 12,
+                  border: "1px solid var(--color-border-subtle)",
+                }}
+              >
+                <div>
+                  <strong>{p.shortName}</strong>
+                  <div className="mono small muted">{p.adapterName}</div>
+                </div>
+                <span className="badge ok">Simulated Ready</span>
+              </div>
+            ))}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                padding: "10px 12px",
+                borderRadius: 12,
+                border: "1px dashed var(--color-border)",
+                background: "var(--color-surface-muted)",
+              }}
+            >
+              <div>
+                <strong>EthSwitch / EIPS / Open Payments</strong>
+                <div className="small muted">Requires formal approval &amp; credentials</div>
+              </div>
+              <span className="badge muted">Future</span>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
         <section className="card">
@@ -430,13 +532,77 @@ export function MerchantPage() {
 
         <section className="card">
           <h3>
-            Transaction monitor ({successfulTxs.length} paid · {failedOrCancelledTxs.length}{" "}
-            failed/cancelled)
+            Transactions ({summary?.succeededCount ?? 0} paid · {summary?.failedCount ?? 0} failed ·{" "}
+            {summary?.cancelledCount ?? 0} cancelled)
           </h3>
+
+          <div className="grid grid-2" style={{ gap: 10, marginBottom: 14 }}>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="tx-search">
+                <Search size={13} aria-hidden="true" style={{ marginRight: 4 }} />
+                Search
+              </label>
+              <input
+                id="tx-search"
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                placeholder="Ref, item, customer…"
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="tx-provider">Provider</label>
+              <select
+                id="tx-provider"
+                value={filterProvider}
+                onChange={(e) => setFilterProvider(e.target.value)}
+              >
+                <option value="">All providers</option>
+                {(data?.providers ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.shortName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="tx-status">Status</label>
+              <select
+                id="tx-status"
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+              >
+                <option value="">All statuses</option>
+                <option value="SUCCEEDED">Paid</option>
+                <option value="FAILED">Failed</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="tx-min">Min ETB / From date</label>
+              <div style={{ display: "flex", gap: 6 }}>
+                <input
+                  id="tx-min"
+                  type="number"
+                  min="0"
+                  placeholder="Min ETB"
+                  value={filterMinAmount}
+                  onChange={(e) => setFilterMinAmount(e.target.value)}
+                  aria-label="Minimum amount in ETB"
+                />
+                <input
+                  type="date"
+                  value={filterDateFrom}
+                  onChange={(e) => setFilterDateFrom(e.target.value)}
+                  aria-label="Filter from date"
+                />
+              </div>
+            </div>
+          </div>
+
           {txs.length === 0 ? (
             <p className="muted">
-              No transactions yet. Requests appear here only after the simulated provider confirms
-              success, failure, or cancellation.
+              No transactions match the current filter. Requests appear here only after provider
+              confirmation.
             </p>
           ) : (
             <div className="table-wrap">
@@ -444,56 +610,55 @@ export function MerchantPage() {
                 <thead>
                   <tr>
                     <th>When</th>
-                    <th>Item &amp; route</th>
+                    <th>Details &amp; channel</th>
                     <th>Amount</th>
                     <th>Status</th>
                     <th>Reconcile</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {txs.map((t) => {
-                    const isRec = Boolean(reconciledIds[t.id]);
-                    return (
-                      <tr key={t.id}>
-                        <td>{when(t.createdAt)}</td>
-                        <td>
-                          <div>{t.description}</div>
-                          <div className="small muted">
-                            {t.sourceProviderName} → {t.destinationProviderName} ·{" "}
-                            <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
-                          </div>
-                        </td>
-                        <td className="num">{etb(t.receiveAmountEtb)}</td>
-                        <td>
-                          <StatusBadge status={t.status} />
-                        </td>
-                        <td>
-                          {t.status === "SUCCEEDED" ? (
-                            <button
-                              type="button"
-                              aria-pressed={isRec}
-                              className={`chip chip-light`}
-                              style={
-                                isRec
-                                  ? {
-                                      background: "var(--color-ok-bg)",
-                                      color: "var(--color-ok)",
-                                      borderColor: "var(--color-ok-border)",
-                                    }
-                                  : undefined
-                              }
-                              onClick={() => toggleReconciled(t.id)}
-                            >
-                              <CheckSquare size={13} aria-hidden="true" />
-                              <span>{isRec ? "Reconciled" : "Mark"}</span>
-                            </button>
-                          ) : (
-                            <span className="small muted">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {txs.map((t) => (
+                    <tr key={t.id}>
+                      <td>{when(t.createdAt)}</td>
+                      <td>
+                        <div>
+                          {t.description} · <span className="small muted">{t.customerName}</span>
+                        </div>
+                        <div className="small muted">
+                          {t.sourceProviderName} → {t.destinationProviderName} ·{" "}
+                          <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
+                        </div>
+                      </td>
+                      <td className="num">{etb(t.receiveAmountEtb)}</td>
+                      <td>
+                        <StatusBadge status={t.status} />
+                      </td>
+                      <td>
+                        {t.status === "SUCCEEDED" ? (
+                          <button
+                            type="button"
+                            aria-pressed={t.reconciled}
+                            className="chip chip-light"
+                            style={
+                              t.reconciled
+                                ? {
+                                    background: "var(--color-ok-bg)",
+                                    color: "var(--color-ok)",
+                                    borderColor: "var(--color-ok-border)",
+                                  }
+                                : undefined
+                            }
+                            onClick={() => void toggleReconciled(t)}
+                          >
+                            <CheckSquare size={13} aria-hidden="true" />
+                            <span>{t.reconciled ? "Reconciled" : "Mark"}</span>
+                          </button>
+                        ) : (
+                          <span className="small muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

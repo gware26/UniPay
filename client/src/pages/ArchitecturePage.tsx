@@ -44,8 +44,8 @@ export function ArchitecturePage() {
             <li>Merchant dashboard: payment requests, QR/links, status monitor, channel reconciliation &amp; CSV export</li>
             <li>Two simulated provider rails flowing into one unified merchant ledger</li>
             <li>
-              Modular coordination engine backed by <code>PaymentProvider</code> &amp;{" "}
-              <code>SimulatedProviderAdapter</code>
+              Modular coordination engine backed by <code>ProviderRegistry</code>,{" "}
+              <code>DemoBankAAdapter</code>, and <code>DemoWalletBAdapter</code>
             </li>
             <li>Passwordless account switching, assisted-access Safe-Pay Shield (EN / AM / OM), and sandbox event log</li>
           </ul>
@@ -54,7 +54,7 @@ export function ArchitecturePage() {
           <h3>What UniPay Does Not Promise (v1)</h3>
           <ul style={{ paddingLeft: 20, margin: "8px 0 0" }}>
             <li>Connecting every Ethiopian bank and wallet out of the box</li>
-            <li>Live CBE-to-Telebirr transfers without formal, approved provider integration</li>
+            <li>Live Demo Bank A-to-Demo Wallet B interoperability without real banking APIs</li>
             <li>Zero transaction fees or guaranteed instant settlement</li>
             <li>Replacing EthSwitch, Ethiopay, or existing national payment infrastructure</li>
             <li>Live agent emergency floats or offline settlement without NBE &amp; provider approval</li>

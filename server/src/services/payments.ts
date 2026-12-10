@@ -13,8 +13,10 @@ import type {
 import { etbToAmount, id } from "../ids.js";
 import { assertTransition, isProcessed, isTerminal } from "../stateMachine.js";
 import type { JsonStore } from "../store.js";
-import type { PaymentProvider } from "../providers/PaymentProvider.js";
-import { SimulatedProviderAdapter } from "../providers/SimulatedProviderAdapter.js";
+import { ProviderRegistry } from "../providers/ProviderRegistry.js";
+
+export const PROTOTYPE_DISCLAIMER =
+  "UniPay Ethiopia is a prototype demonstration. Payment providers and transactions shown in this environment are simulated unless explicitly identified as real, approved integrations.";
 
 class HttpError extends Error {
   constructor(
@@ -39,8 +41,8 @@ export class NotificationService {
       createdAt: new Date().toISOString(),
     };
     this.store.data.events.unshift(evt);
-    if (this.store.data.events.length > 50) {
-      this.store.data.events.length = 50;
+    if (this.store.data.events.length > 80) {
+      this.store.data.events.length = 80;
     }
     return evt;
   }
@@ -48,6 +50,16 @@ export class NotificationService {
   list(): SimulatedEvent[] {
     return this.store.data.events;
   }
+}
+
+export interface TransactionFilters {
+  providerId?: string;
+  status?: "SUCCEEDED" | "FAILED" | "CANCELLED";
+  q?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  dateFrom?: string;
+  dateTo?: string;
 }
 
 export class TransactionService {
@@ -76,18 +88,60 @@ export class TransactionService {
       debitAmountEtb,
       feeEtb,
       status,
+      reconciled: false,
+      reconciledAt: null,
       createdAt: new Date().toISOString(),
     });
   }
 
+  reconcile(transactionId: string, reconciled?: boolean): HydratedTransactionRecord {
+    const tx = this.store.data.transactions.find((t) => t.id === transactionId);
+    if (!tx) throw new HttpError(404, "Transaction not found");
+    if (tx.status !== "SUCCEEDED") {
+      throw new HttpError(409, "Only succeeded transactions can be marked reconciled");
+    }
+    const next = typeof reconciled === "boolean" ? reconciled : !tx.reconciled;
+    tx.reconciled = next;
+    tx.reconciledAt = next ? new Date().toISOString() : null;
+    this.store.persist();
+    return this.hydrate(tx);
+  }
+
+  filter(records: TransactionRecord[], filters: TransactionFilters): HydratedTransactionRecord[] {
+    const q = filters.q?.trim().toLowerCase();
+    const fromMs = filters.dateFrom ? new Date(filters.dateFrom).getTime() : null;
+    const toMs = filters.dateTo ? new Date(filters.dateTo).getTime() : null;
+
+    return records
+      .map((t) => this.hydrate(t))
+      .filter((t) => {
+        if (filters.providerId && t.sourceProviderId !== filters.providerId) return false;
+        if (filters.status && t.status !== filters.status) return false;
+        if (typeof filters.minAmount === "number" && t.receiveAmountEtb < filters.minAmount) return false;
+        if (typeof filters.maxAmount === "number" && t.receiveAmountEtb > filters.maxAmount) return false;
+        const createdMs = new Date(t.createdAt).getTime();
+        if (fromMs && Number.isFinite(fromMs) && createdMs < fromMs) return false;
+        if (toMs && Number.isFinite(toMs) && createdMs > toMs) return false;
+        if (q) {
+          const haystack = `${t.id} ${t.paymentRequestId} ${t.merchantReference} ${t.description} ${t.customerName} ${t.sourceProviderName}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+  }
+
   hydrate(tx: TransactionRecord): HydratedTransactionRecord {
     const merchant = this.store.data.merchants.find((m) => m.id === tx.merchantId);
+    const customer = this.store.data.customers.find((c) => c.id === tx.customerId);
     const req = this.store.data.paymentRequests.find((r) => r.id === tx.paymentRequestId);
     const src = this.store.data.providers.find((p) => p.id === tx.sourceProviderId);
     const dst = this.store.data.providers.find((p) => p.id === tx.destinationProviderId);
     return {
       ...tx,
+      reconciled: Boolean(tx.reconciled),
+      reconciledAt: tx.reconciledAt ?? null,
       merchantName: merchant?.name ?? tx.merchantId,
+      customerName: customer?.name ?? "Customer",
       description: req?.description ?? "Campus payment",
       merchantReference: req?.merchantReference ?? tx.paymentRequestId,
       sourceProviderName: src?.shortName ?? "Not selected",
@@ -99,7 +153,7 @@ export class TransactionService {
 export class PaymentRequestService {
   constructor(
     private store: JsonStore,
-    private providerAdapter: PaymentProvider,
+    private registry: ProviderRegistry,
     private notifications: NotificationService,
     private publicAppUrl: string,
   ) {}
@@ -123,6 +177,7 @@ export class PaymentRequestService {
     const now = new Date();
     const expires = new Date(now.getTime() + 30 * 60 * 1000);
     const incomingId = id("ip");
+    const adapter = this.registry.resolve(merchant.destinationProviderId);
     const request: PaymentRequest = {
       id: requestId,
       merchantId: merchant.id,
@@ -131,7 +186,7 @@ export class PaymentRequestService {
       description,
       merchantReference: input.merchantReference?.trim() || id("ref").slice(4, 12).toUpperCase(),
       status: "CREATED",
-      incomingPayment: this.providerAdapter.createIncomingPayment(
+      incomingPayment: adapter.createIncomingPayment(
         merchant,
         etbToAmount(input.amountEtb),
         expires.toISOString(),
@@ -165,7 +220,7 @@ export class PaymentRequestService {
 export class QuoteService {
   constructor(
     private store: JsonStore,
-    private providerAdapter: PaymentProvider,
+    private registry: ProviderRegistry,
     private notifications: NotificationService,
   ) {}
 
@@ -191,7 +246,8 @@ export class QuoteService {
       throw new HttpError(409, `Cannot create a quote from status ${request.status}`);
     }
 
-    const quote = this.providerAdapter.createQuote(
+    const adapter = this.registry.resolve(sourceProvider.id);
+    const quote = adapter.createQuote(
       {
         paymentRequest: request,
         sourceProvider,
@@ -215,7 +271,7 @@ export class QuoteService {
     this.notifications.emit(
       "quote.created",
       request.id,
-      `Quoted ${sourceProvider.shortName} -> ${destinationProvider.shortName}: ${request.amountEtb.toFixed(2)} ETB + ${this.store.data.demoConfig.feeEtb.toFixed(2)} ETB demo fee.`,
+      `Quoted via ${adapter.adapterName} (${sourceProvider.shortName} -> ${destinationProvider.shortName}): ${request.amountEtb.toFixed(2)} ETB + ${this.store.data.demoConfig.feeEtb.toFixed(2)} ETB fee.`,
     );
     this.store.persist();
     return quote;
@@ -230,10 +286,16 @@ export class AuthorizationService {
 
   authorize(request: PaymentRequest, customer: Customer, demoOutcome: DemoOutcome): PaymentRequest {
     if (request.status === "SUCCEEDED") {
+      this.notifications.emit(
+        "payment.duplicate_blocked",
+        request.id,
+        `Blocked duplicate payment attempt for already completed request ${request.id}.`,
+      );
+      this.store.persist();
       throw new HttpError(409, "This payment request has already been completed", "DUPLICATE");
     }
     if (request.status === "FAILED") {
-      throw new HttpError(409, "This payment request already failed and cannot be retried in this demo");
+      throw new HttpError(409, "This payment request already failed and cannot be retried");
     }
     if (request.status === "CANCELLED") {
       throw new HttpError(409, "This payment request was cancelled");
@@ -283,7 +345,7 @@ export class PaymentProcessingService {
 
   constructor(
     private store: JsonStore,
-    private providerAdapter: PaymentProvider,
+    private registry: ProviderRegistry,
     private transactions: TransactionService,
     private notifications: NotificationService,
   ) {}
@@ -305,6 +367,8 @@ export class PaymentProcessingService {
       throw new HttpError(409, `Cannot process payment from status ${request.status}`);
     }
 
+    const adapter = this.registry.resolve(sourceProvider.id);
+
     assertTransition("AUTHORIZED", "PROCESSING");
     request.status = "PROCESSING";
     request.outgoingPayment.state = "PROCESSING";
@@ -312,13 +376,13 @@ export class PaymentProcessingService {
     this.notifications.emit(
       "outgoing_payment.processing",
       request.id,
-      `Submitting simulated transfer to ${this.providerAdapter.adapterName}.`,
+      `Submitting simulated transfer to ${adapter.adapterName}.`,
     );
     this.store.persist();
 
     this.locks.add(request.id);
     try {
-      const outcome = await this.providerAdapter.executePayment({
+      const outcome = await adapter.executePayment({
         paymentRequest: request,
         customer,
         merchant,
@@ -341,14 +405,10 @@ export class PaymentProcessingService {
       if (!outcome.succeeded) {
         assertTransition("PROCESSING", "FAILED");
         latest.status = "FAILED";
-        latest.failReason = outcome.failureReason ?? "Simulated provider declined the demo payment.";
+        latest.failReason = outcome.failureReason ?? "Simulated provider declined the payment.";
         if (latest.outgoingPayment) latest.outgoingPayment.state = "FAILED";
         this.transactions.record(latest, "FAILED");
-        this.notifications.emit(
-          "outgoing_payment.failed",
-          latest.id,
-          latest.failReason,
-        );
+        this.notifications.emit("outgoing_payment.failed", latest.id, latest.failReason);
       } else {
         assertTransition("PROCESSING", "SUCCEEDED");
         latest.status = "SUCCEEDED";
@@ -358,7 +418,7 @@ export class PaymentProcessingService {
         this.notifications.emit(
           "outgoing_payment.completed",
           latest.id,
-          `Simulated payment succeeded (${outcome.settlementReference}). Merchant marked Paid.`,
+          `Simulated payment succeeded via ${adapter.adapterName} (${outcome.settlementReference}).`,
         );
       }
       this.store.persist();
@@ -370,6 +430,7 @@ export class PaymentProcessingService {
 }
 
 export class PaymentServices {
+  readonly registry: ProviderRegistry;
   readonly notifications: NotificationService;
   readonly transactionService: TransactionService;
   readonly requestService: PaymentRequestService;
@@ -380,21 +441,22 @@ export class PaymentServices {
   constructor(
     private store: JsonStore,
     private publicAppUrl: string,
-    private providerAdapter: PaymentProvider = new SimulatedProviderAdapter(),
+    registry = new ProviderRegistry(),
   ) {
+    this.registry = registry;
     this.notifications = new NotificationService(store);
     this.transactionService = new TransactionService(store);
     this.requestService = new PaymentRequestService(
       store,
-      providerAdapter,
+      registry,
       this.notifications,
       publicAppUrl,
     );
-    this.quoteService = new QuoteService(store, providerAdapter, this.notifications);
+    this.quoteService = new QuoteService(store, registry, this.notifications);
     this.authorizationService = new AuthorizationService(store, this.notifications);
     this.processingService = new PaymentProcessingService(
       store,
-      providerAdapter,
+      registry,
       this.transactionService,
       this.notifications,
     );
@@ -406,8 +468,9 @@ export class PaymentServices {
 
   get adapterInfo() {
     return {
-      adapterName: this.providerAdapter.adapterName,
-      isSimulated: this.providerAdapter.isSimulated,
+      adapterName: "ProviderRegistry (DemoBankAAdapter, DemoWalletBAdapter)",
+      adapters: this.registry.listAdapters(),
+      isSimulated: true,
     };
   }
 
@@ -445,12 +508,18 @@ export class PaymentServices {
       defaultProviderId: input.defaultProviderId,
     };
     this.store.data.customers.push(customer);
+    this.notifications.emit(
+      "auth.session",
+      customer.id,
+      `Created simulated customer profile ${customer.name} (${customer.paymentPointer}).`,
+    );
     this.store.persist();
     return customer;
   }
 
   createMerchant(input: {
     name: string;
+    category?: string;
     location: string;
     paymentPointer?: string;
     destinationProviderId: string;
@@ -467,11 +536,17 @@ export class PaymentServices {
     const merchant: Merchant = {
       id: id("mch"),
       name,
+      category: input.category?.trim() || "Campus Merchant",
       location,
       paymentPointer: input.paymentPointer?.trim() || `$unipay.demo/${slug || "merchant"}`,
       destinationProviderId: input.destinationProviderId,
     };
     this.store.data.merchants.push(merchant);
+    this.notifications.emit(
+      "auth.session",
+      merchant.id,
+      `Created simulated merchant profile ${merchant.name} (${merchant.paymentPointer}).`,
+    );
     this.store.persist();
     return merchant;
   }
@@ -560,7 +635,7 @@ export class PaymentServices {
     this.notifications.emit(
       "payment_request.cancelled",
       request.id,
-      "Customer cancelled the demo payment request prior to processing.",
+      "Customer cancelled the payment request prior to processing.",
     );
     this.store.persist();
     return request;
@@ -616,18 +691,82 @@ export class PaymentServices {
     return this.processAuthorized(authorized.id);
   }
 
-  merchantTransactions(merchantId: string): HydratedTransactionRecord[] {
+  merchantTransactions(
+    merchantId: string,
+    filters: TransactionFilters = {},
+  ): HydratedTransactionRecord[] {
     this.merchant(merchantId);
-    return this.store.data.transactions
-      .filter((t) => t.merchantId === merchantId)
-      .map((t) => this.transactionService.hydrate(t));
+    const records = this.store.data.transactions.filter((t) => t.merchantId === merchantId);
+    return this.transactionService.filter(records, filters);
+  }
+
+  merchantSummary(merchantId: string) {
+    this.merchant(merchantId);
+    const txs = this.merchantTransactions(merchantId);
+    const reqs = this.merchantRequests(merchantId);
+    const now = new Date();
+    const todayKey = now.toISOString().slice(0, 10);
+    const monthKey = now.toISOString().slice(0, 7);
+
+    const paid = txs.filter((t) => t.status === "SUCCEEDED");
+    const todayPaid = paid.filter((t) => t.createdAt.slice(0, 10) === todayKey);
+    const monthPaid = paid.filter((t) => t.createdAt.slice(0, 7) === monthKey);
+
+    const byProvider = new Map<
+      string,
+      { providerId: string; providerName: string; count: number; volumeEtb: number; feesEtb: number }
+    >();
+    for (const tx of paid) {
+      const cur = byProvider.get(tx.sourceProviderId) ?? {
+        providerId: tx.sourceProviderId,
+        providerName: tx.sourceProviderName,
+        count: 0,
+        volumeEtb: 0,
+        feesEtb: 0,
+      };
+      cur.count += 1;
+      cur.volumeEtb = roundEtb(cur.volumeEtb + tx.receiveAmountEtb);
+      cur.feesEtb = roundEtb(cur.feesEtb + tx.feeEtb);
+      byProvider.set(tx.sourceProviderId, cur);
+    }
+
+    return {
+      merchantId,
+      pendingRequestsCount: reqs.filter((r) => !isTerminal(r.status)).length,
+      totalTransactions: txs.length,
+      succeededCount: paid.length,
+      failedCount: txs.filter((t) => t.status === "FAILED").length,
+      cancelledCount: txs.filter((t) => t.status === "CANCELLED").length,
+      reconciledCount: paid.filter((t) => t.reconciled).length,
+      daily: {
+        date: todayKey,
+        count: todayPaid.length,
+        volumeEtb: roundEtb(todayPaid.reduce((s, t) => s + t.receiveAmountEtb, 0)),
+      },
+      monthly: {
+        month: monthKey,
+        count: monthPaid.length,
+        volumeEtb: roundEtb(monthPaid.reduce((s, t) => s + t.receiveAmountEtb, 0)),
+      },
+      byProvider: Array.from(byProvider.values()),
+    };
+  }
+
+  reconcileTransaction(transactionId: string, reconciled?: boolean): HydratedTransactionRecord {
+    const updated = this.transactionService.reconcile(transactionId, reconciled);
+    this.notifications.emit(
+      "transaction.reconciled",
+      updated.paymentRequestId,
+      `Transaction ${updated.id} marked ${updated.reconciled ? "reconciled" : "unreconciled"}.`,
+    );
+    this.store.persist();
+    return updated;
   }
 
   customerTransactions(customerId: string): HydratedTransactionRecord[] {
     this.customer(customerId);
-    return this.store.data.transactions
-      .filter((t) => t.customerId === customerId)
-      .map((t) => this.transactionService.hydrate(t));
+    const records = this.store.data.transactions.filter((t) => t.customerId === customerId);
+    return records.map((t) => this.transactionService.hydrate(t));
   }
 
   merchantRequests(merchantId: string): PaymentRequest[] {
@@ -678,8 +817,7 @@ export class PaymentServices {
       destinationProvider: destination,
       sourceProvider: source,
       customer,
-      disclaimer:
-        "UniPay Hackathon Demo: Transactions are simulated. No real money is transferred. CBE and Telebirr are illustrative provider examples, not live integrations.",
+      disclaimer: PROTOTYPE_DISCLAIMER,
     };
   }
 

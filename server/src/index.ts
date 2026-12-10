@@ -3,8 +3,9 @@ import cors from "cors";
 import express from "express";
 import { z } from "zod";
 import { JsonStore } from "./store.js";
-import { HttpError, PaymentServices } from "./services/payments.js";
+import { HttpError, PaymentServices, PROTOTYPE_DISCLAIMER } from "./services/payments.js";
 import { SEEDED_IDS } from "./seed.js";
+import { id } from "./ids.js";
 
 const PORT = Number(process.env.PORT ?? 4000);
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
@@ -21,8 +22,13 @@ function requestBaseUrl(req: express.Request): string {
   if (process.env.PUBLIC_APP_URL && !process.env.VERCEL) {
     return process.env.PUBLIC_APP_URL;
   }
-  const proto = (req.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0]?.trim() || req.protocol || "https";
-  const host = (req.headers["x-forwarded-host"] as string | undefined)?.split(",")[0]?.trim() || req.get("host");
+  const proto =
+    (req.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0]?.trim() ||
+    req.protocol ||
+    "https";
+  const host =
+    (req.headers["x-forwarded-host"] as string | undefined)?.split(",")[0]?.trim() ||
+    req.get("host");
   if (host && process.env.VERCEL) {
     return `${proto}://${host}`;
   }
@@ -63,9 +69,44 @@ app.get("/api/demo", (_req, res) => {
     demoConfig: store.data.demoConfig,
     adapter: payments.adapterInfo,
     sampleRequestId: sampleRequest?.id ?? null,
-    disclaimer:
-      "UniPay Hackathon Demo: Transactions are simulated. No real money is transferred. CBE and Telebirr are illustrative provider examples, not live integrations.",
+    disclaimer: PROTOTYPE_DISCLAIMER,
   });
+});
+
+app.post("/api/auth/login", (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        role: z.enum(["customer", "merchant"]),
+        id: z.string().min(1),
+      })
+      .parse(req.body);
+    const account =
+      body.role === "customer" ? payments.customer(body.id) : payments.merchant(body.id);
+    const token = id("sess");
+    payments.notifications.emit(
+      "auth.session",
+      account.id,
+      `${body.role === "customer" ? "Customer" : "Merchant"} signed in: ${account.name}.`,
+    );
+    store.persist();
+    res.json({
+      ok: true,
+      token,
+      role: body.role,
+      account,
+      simulated: true,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  const actor = typeof req.body?.id === "string" ? req.body.id : "session";
+  payments.notifications.emit("auth.session", actor, "User signed out of prototype session.");
+  store.persist();
+  res.json({ ok: true });
 });
 
 app.post("/api/demo/reset", (_req, res) => {
@@ -105,6 +146,7 @@ app.post("/api/merchants", (req, res, next) => {
     const body = z
       .object({
         name: z.string().min(2).max(80),
+        category: z.string().max(60).optional(),
         location: z.string().min(2).max(120),
         paymentPointer: z.string().max(100).optional(),
         destinationProviderId: z.string().min(1),
@@ -124,9 +166,28 @@ app.get("/api/merchants/:id", (req, res, next) => {
   }
 });
 
+app.get("/api/merchants/:id/summary", (req, res, next) => {
+  try {
+    res.json(payments.merchantSummary(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.get("/api/merchants/:id/transactions", (req, res, next) => {
   try {
-    res.json(payments.merchantTransactions(req.params.id));
+    const query = z
+      .object({
+        providerId: z.string().optional(),
+        status: z.enum(["SUCCEEDED", "FAILED", "CANCELLED"]).optional(),
+        q: z.string().optional(),
+        minAmount: z.coerce.number().optional(),
+        maxAmount: z.coerce.number().optional(),
+        dateFrom: z.string().optional(),
+        dateTo: z.string().optional(),
+      })
+      .parse(req.query);
+    res.json(payments.merchantTransactions(req.params.id, query));
   } catch (err) {
     next(err);
   }
@@ -136,6 +197,20 @@ app.get("/api/merchants/:id/payment-requests", (req, res, next) => {
   try {
     const base = requestBaseUrl(req);
     res.json(payments.merchantRequests(req.params.id).map((r) => payments.hydrate(r, base)));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/transactions/:id/reconcile", (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        reconciled: z.boolean().optional(),
+      })
+      .optional()
+      .parse(req.body);
+    res.json(payments.reconcileTransaction(req.params.id, body?.reconciled));
   } catch (err) {
     next(err);
   }
@@ -202,6 +277,14 @@ app.get("/api/payment-requests/:id", (req, res, next) => {
   }
 });
 
+app.get("/api/receipts/:id", (req, res, next) => {
+  try {
+    res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
   try {
     const body = z.object({ customerId: z.string().min(1) }).parse(req.body);
@@ -230,7 +313,9 @@ app.post("/api/payment-requests/:id/quote", (req, res, next) => {
 app.post("/api/payment-requests/:id/cancel", (req, res, next) => {
   try {
     const body = z.object({ customerId: z.string().optional() }).optional().parse(req.body);
-    res.json(payments.hydrate(payments.cancel(req.params.id, body?.customerId), requestBaseUrl(req)));
+    res.json(
+      payments.hydrate(payments.cancel(req.params.id, body?.customerId), requestBaseUrl(req)),
+    );
   } catch (err) {
     next(err);
   }

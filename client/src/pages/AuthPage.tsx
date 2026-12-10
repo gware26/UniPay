@@ -16,11 +16,11 @@ export function AuthPage() {
 
   const [studentName, setStudentName] = useState("");
   const [campus, setCampus] = useState("Jimma University");
-  const [studentProviderId, setStudentProviderId] = useState("prv_cbe");
+  const [studentProviderId, setStudentProviderId] = useState("prv_bank_a");
 
   const [merchantName, setMerchantName] = useState("");
   const [merchantLocation, setMerchantLocation] = useState("Main campus, Jimma University");
-  const [merchantProviderId, setMerchantProviderId] = useState("prv_telebirr");
+  const [merchantProviderId, setMerchantProviderId] = useState("prv_wallet_b");
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

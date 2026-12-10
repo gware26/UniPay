@@ -20,6 +20,8 @@ export interface Provider {
   name: string;
   shortName: string;
   kind: "bank" | "mobile_money" | "test_wallet";
+  adapterName: string;
+  status: "simulated_ready";
   simulated: true;
   description: string;
 }
@@ -27,6 +29,7 @@ export interface Provider {
 export interface Merchant {
   id: string;
   name: string;
+  category: string;
   location: string;
   paymentPointer: string;
   destinationProviderId: string;
@@ -113,12 +116,34 @@ export interface TransactionRecord {
   debitAmountEtb: number;
   feeEtb: number;
   status: "SUCCEEDED" | "FAILED" | "CANCELLED";
+  reconciled: boolean;
+  reconciledAt: string | null;
   createdAt: string;
   merchantName: string;
+  customerName: string;
   description: string;
   merchantReference: string;
   sourceProviderName: string;
   destinationProviderName: string;
+}
+
+export interface MerchantSummary {
+  merchantId: string;
+  pendingRequestsCount: number;
+  totalTransactions: number;
+  succeededCount: number;
+  failedCount: number;
+  cancelledCount: number;
+  reconciledCount: number;
+  daily: { date: string; count: number; volumeEtb: number };
+  monthly: { month: string; count: number; volumeEtb: number };
+  byProvider: Array<{
+    providerId: string;
+    providerName: string;
+    count: number;
+    volumeEtb: number;
+    feesEtb: number;
+  }>;
 }
 
 export interface SimulatedEvent {
@@ -143,6 +168,7 @@ export interface DemoPayload {
   };
   adapter: {
     adapterName: string;
+    adapters: Array<{ providerId: string; adapterName: string; isSimulated: boolean }>;
     isSimulated: boolean;
   };
   sampleRequestId: string | null;

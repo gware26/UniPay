@@ -25,6 +25,8 @@ export interface Provider {
   name: string;
   shortName: string;
   kind: "bank" | "mobile_money" | "test_wallet";
+  adapterName: string;
+  status: "simulated_ready";
   simulated: true;
   description: string;
 }
@@ -32,6 +34,7 @@ export interface Provider {
 export interface Merchant {
   id: string;
   name: string;
+  category: string;
   location: string;
   paymentPointer: string;
   destinationProviderId: string;
@@ -115,11 +118,14 @@ export interface TransactionRecord {
   debitAmountEtb: number;
   feeEtb: number;
   status: "SUCCEEDED" | "FAILED" | "CANCELLED";
+  reconciled: boolean;
+  reconciledAt: string | null;
   createdAt: string;
 }
 
 export interface HydratedTransactionRecord extends TransactionRecord {
   merchantName: string;
+  customerName: string;
   description: string;
   merchantReference: string;
   sourceProviderName: string;
@@ -136,7 +142,10 @@ export interface SimulatedEvent {
     | "outgoing_payment.processing"
     | "outgoing_payment.completed"
     | "outgoing_payment.failed"
-    | "payment_request.cancelled";
+    | "payment_request.cancelled"
+    | "payment.duplicate_blocked"
+    | "transaction.reconciled"
+    | "auth.session";
   paymentRequestId: string;
   summary: string;
   simulated: true;

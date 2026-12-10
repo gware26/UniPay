@@ -4,6 +4,7 @@ import type {
   HydratedTransactionRecord,
   Merchant,
   PaymentRequest,
+  ProtocolTraceStep,
   Provider,
   QuoteResource,
   SimulatedEvent,
@@ -420,6 +421,11 @@ export class PaymentProcessingService {
           latest.id,
           `Simulated payment succeeded via ${adapter.adapterName} (${outcome.settlementReference}).`,
         );
+        this.notifications.emit(
+          "incoming_payment.completed",
+          latest.id,
+          `Recipient credit simulated for ${merchant.name} (${latest.incomingPayment?.id ?? latest.id}).`,
+        );
       }
       this.store.persist();
       return latest;
@@ -817,6 +823,7 @@ export class PaymentServices {
       destinationProvider: destination,
       sourceProvider: source,
       customer,
+      protocolSteps: buildProtocolTrace(request, merchant, destination, source, customer),
       disclaimer: PROTOTYPE_DISCLAIMER,
     };
   }
@@ -828,6 +835,110 @@ export class PaymentServices {
       throw new HttpError(410, "This payment request has expired");
     }
   }
+}
+
+function buildProtocolTrace(
+  request: PaymentRequest,
+  merchant: Merchant,
+  destination: Provider,
+  source: Provider | null,
+  customer: Customer | null,
+): ProtocolTraceStep[] {
+  const isCancelled = request.status === "CANCELLED";
+  const isFailed = request.status === "FAILED";
+  const hasQuote = Boolean(request.quote);
+  const hasAuth = Boolean(request.outgoingPayment || request.authorizedAt);
+  const isSettled = request.status === "SUCCEEDED";
+  const isProcessing = request.status === "PROCESSING" || request.status === "AUTHORIZED";
+
+  return [
+    {
+      stepNumber: 1,
+      actorFlow: `Client App -> Wallet Address Server -> Recipient AS & RS (${destination.shortName})`,
+      title: "1. Non-Interactive Grant & Incoming Payment",
+      grantType: "non_interactive",
+      endpoint: "POST /grant -> POST /incoming-payments",
+      status: request.incomingPayment ? "completed" : "active",
+      payloadPreview: {
+        walletAddress: merchant.paymentPointer,
+        incomingPaymentId: request.incomingPayment?.id ?? null,
+        incomingAmount: request.incomingPayment?.incomingAmount ?? etbToAmount(request.amountEtb),
+      },
+      simulated: true,
+    },
+    {
+      stepNumber: 2,
+      actorFlow: `Client App -> Sender AS & RS (${source?.shortName ?? "Select Source"})`,
+      title: "2. Non-Interactive Grant & Quote Lock",
+      grantType: "non_interactive",
+      endpoint: "POST /grant -> POST /quotes",
+      status: hasQuote ? "completed" : isCancelled ? "cancelled" : "active",
+      payloadPreview: hasQuote
+        ? {
+            quoteId: request.quote?.id,
+            receiveAmount: request.quote?.receiveAmount,
+            feeAmount: request.quote?.feeAmount,
+            debitAmount: request.quote?.debitAmount,
+          }
+        : {
+            receiver: request.incomingPayment?.id ?? request.id,
+            note: "Awaiting source provider selection for quote generation",
+          },
+      simulated: true,
+    },
+    {
+      stepNumber: 3,
+      actorFlow: `Client App -> Sender AS -> Identity Provider (IdP) -> ${customer?.name ?? "Customer"}`,
+      title: "3. Interactive GNAP Grant, IdP Consent & Continuation",
+      grantType: "interactive_gnap",
+      endpoint: "POST /grant (interactive) -> IdP Redirect -> POST /continue/{id}",
+      status: isCancelled
+        ? "cancelled"
+        : hasAuth
+          ? "completed"
+          : hasQuote
+            ? "active"
+            : "pending",
+      payloadPreview: {
+        payerWalletAddress: customer?.paymentPointer ?? "unassigned",
+        consentMode: "Explicit Safe-Pay Authorization (zero bank PIN/OTP collected)",
+        continuationState: hasAuth
+          ? `authorized (${request.authorizedAt})`
+          : isCancelled
+            ? "cancelled_by_customer"
+            : "awaiting_customer_consent",
+      },
+      simulated: true,
+    },
+    {
+      stepNumber: 4,
+      actorFlow: `Sender RS -> ${source?.adapterName ?? "ProviderAdapter"} -> Simulated Settlement & Webhooks`,
+      title: "4. Outgoing Payment & Completion Webhooks",
+      grantType: "settlement_webhook",
+      endpoint: "POST /outgoing-payments -> Webhooks (completed)",
+      status: isSettled
+        ? "completed"
+        : isFailed
+          ? "failed"
+          : isCancelled
+            ? "cancelled"
+            : isProcessing
+              ? "active"
+              : "pending",
+      payloadPreview: {
+        outgoingPaymentId: request.outgoingPayment?.id ?? null,
+        settlementReference: request.settlementReference ?? null,
+        webhooksEmitted: isSettled
+          ? ["outgoing_payment.created", "outgoing_payment.completed", "incoming_payment.completed"]
+          : isFailed
+            ? ["outgoing_payment.created", "outgoing_payment.failed"]
+            : hasAuth
+              ? ["outgoing_payment.created"]
+              : [],
+      },
+      simulated: true,
+    },
+  ];
 }
 
 function roundEtb(n: number): number {

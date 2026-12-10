@@ -6,13 +6,15 @@ import { useDemo } from "../DemoContext";
 import { when } from "../format";
 import { LOCALES, type Locale } from "../i18n";
 import { PageSkeleton } from "../components/Skeleton";
-import type { SimulatedEvent } from "../types";
+import { ProtocolInspector } from "../components/ProtocolInspector";
+import type { PaymentRequest, SimulatedEvent } from "../types";
 
 export function SimulatorPage() {
   const { data, locale, setLocale, setConfig, reset } = useDemo();
   const [feeInput, setFeeInput] = useState("2");
   const [delayInput, setDelayInput] = useState("1400");
   const [events, setEvents] = useState<SimulatedEvent[]>([]);
+  const [traceRequest, setTraceRequest] = useState<PaymentRequest | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,6 +29,10 @@ export function SimulatorPage() {
     try {
       const list = await api.events();
       setEvents(list);
+      if (data?.sampleRequestId) {
+        const req = await api.getRequest(data.sampleRequestId).catch(() => null);
+        if (req) setTraceRequest(req);
+      }
     } catch {
       // ignore transient error
     }
@@ -36,7 +42,7 @@ export function SimulatorPage() {
     void loadEvents();
     const timer = setInterval(() => void loadEvents(), 2500);
     return () => clearInterval(timer);
-  }, []);
+  }, [data?.sampleRequestId]);
 
   const applySettings = async (e: FormEvent) => {
     e.preventDefault();
@@ -293,6 +299,12 @@ export function SimulatorPage() {
           </div>
         </div>
       </section>
+
+      <ProtocolInspector
+        steps={traceRequest?.protocolSteps}
+        title="Live Protocol & GNAP Sequence Inspector (150 ETB Sample)"
+        defaultOpen
+      />
 
       <section className="card" style={{ marginTop: 20 }}>
         <h3>

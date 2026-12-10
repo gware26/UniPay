@@ -464,8 +464,29 @@ export function MerchantPage() {
             <form className="card" onSubmit={onCreate} noValidate>
               <h3>Create payment request</h3>
               <p className="small muted">
-                Generates a unique UniPay request ID and QR payload containing no sensitive credentials.
+                Tap a campus POS preset or enter custom ETB details to eliminate cash-change delays.
               </p>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+                {[
+                  ["Cafeteria Lunch", "150", "Lunch — Cafeteria Meal"],
+                  ["Tea & Injera", "45", "Breakfast / Tea"],
+                  ["Coffee", "25", "Coffee & Snack"],
+                  ["Bookstore Manual", "90", "Lab Manual & Stationary"],
+                  ["Clinic Rx", "120", "Clinic Pharmacy Prescription"],
+                ].map(([label, presetAmt, presetDesc]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="chip"
+                    onClick={() => {
+                      setAmount(presetAmt);
+                      setDescription(presetDesc);
+                    }}
+                  >
+                    {label} · {presetAmt} ETB
+                  </button>
+                ))}
+              </div>
               <div className="field" style={{ marginTop: 14 }}>
                 <label htmlFor="amount">Amount (ETB)</label>
                 <input
@@ -517,6 +538,24 @@ export function MerchantPage() {
                     {activeRequest.description} ·{" "}
                     <strong className="num">{etb(activeRequest.amountEtb)}</strong>
                   </p>
+                  {activeRequest.status === "SUCCEEDED" && (
+                    <div
+                      className="alert-box"
+                      style={{
+                        background: "var(--color-ok-bg)",
+                        border: "1px solid var(--color-ok-border)",
+                        color: "var(--color-ok-text)",
+                        marginBottom: 12,
+                      }}
+                    >
+                      <Check size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                      <span>
+                        Payment confirmed via{" "}
+                        <strong>{activeRequest.sourceProvider?.shortName ?? "provider"}</strong>.
+                        Unified ledger and reports updated.
+                      </span>
+                    </div>
+                  )}
                   <div className="qr-box" aria-label="Payment request QR code">
                     <QRCodeSVG value={activeRequest.paymentLink} size={184} />
                   </div>

@@ -6,6 +6,7 @@ import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
 import { LOCALES, type Locale } from "../i18n";
 import { PageSkeleton } from "../components/Skeleton";
+import { ProtocolInspector } from "../components/ProtocolInspector";
 import { StatusBadge } from "../components/StatusBadge";
 import type { PaymentRequest, Provider } from "../types";
 
@@ -501,6 +502,8 @@ export function PayPage() {
           </div>
         </div>
       )}
+
+      <ProtocolInspector steps={request.protocolSteps} />
     </div>
   );
 }

@@ -123,6 +123,17 @@ export interface TransactionRecord {
   createdAt: string;
 }
 
+export interface ProtocolTraceStep {
+  stepNumber: number;
+  actorFlow: string;
+  title: string;
+  grantType: "non_interactive" | "interactive_gnap" | "settlement_webhook";
+  endpoint: string;
+  status: "completed" | "active" | "pending" | "failed" | "cancelled";
+  payloadPreview?: Record<string, unknown>;
+  simulated: true;
+}
+
 export interface HydratedTransactionRecord extends TransactionRecord {
   merchantName: string;
   customerName: string;
@@ -141,6 +152,7 @@ export interface SimulatedEvent {
     | "outgoing_payment.authorized"
     | "outgoing_payment.processing"
     | "outgoing_payment.completed"
+    | "incoming_payment.completed"
     | "outgoing_payment.failed"
     | "payment_request.cancelled"
     | "payment.duplicate_blocked"

@@ -62,6 +62,17 @@ export interface ProviderTrace {
   note: string;
 }
 
+export interface ProtocolTraceStep {
+  stepNumber: number;
+  actorFlow: string;
+  title: string;
+  grantType: "non_interactive" | "interactive_gnap" | "settlement_webhook";
+  endpoint: string;
+  status: "completed" | "active" | "pending" | "failed" | "cancelled";
+  payloadPreview?: Record<string, unknown>;
+  simulated: true;
+}
+
 export interface PaymentRequest {
   id: string;
   merchantId: string;
@@ -94,6 +105,7 @@ export interface PaymentRequest {
   paymentLink: string;
   settlementReference?: string | null;
   providerTrace?: ProviderTrace | null;
+  protocolSteps?: ProtocolTraceStep[];
   createdAt: string;
   updatedAt: string;
   authorizedAt: string | null;

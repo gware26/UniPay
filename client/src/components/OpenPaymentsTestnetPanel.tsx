@@ -131,27 +131,24 @@ export function OpenPaymentsTestnetPanel({ onCompleted }: { onCompleted?: () => 
       </div>
 
       <p className="small muted" style={{ marginTop: 8 }}>
-        Powered by the official <code>@interledger/open-payments</code> SDK following{" "}
+        Powered by <code>@interledger/open-payments</code> (
         <a
           href="https://openpayments.dev/overview/getting-started/"
           target="_blank"
           rel="noreferrer"
           style={{ color: "var(--color-primary)", fontWeight: 600 }}
         >
-          openpayments.dev
+          docs
         </a>
-        . Query any public Wallet Address Server immediately, or connect test wallet keys from{" "}
-        <code>wallet.interledger-test.dev</code> for live GNAP transfers.
+        ). Query any public Wallet Address, or connect <code>wallet.interledger-test.dev</code> keys.
       </p>
 
       <div className="grid grid-2" style={{ marginTop: 14 }}>
         {/* Left: Live Public Wallet Address Discovery (Always available, no secrets needed) */}
         <form className="card-subtle" onSubmit={onInspect} noValidate>
-          <strong style={{ fontSize: 14.5 }}>1. Live Wallet Address Discovery (Public)</strong>
+          <strong style={{ fontSize: 14.5 }}>1. Query Live Wallet Metadata</strong>
           <p className="small muted" style={{ margin: "4px 0 10px" }}>
-            Fetches live asset scale, <code>authServer</code>, <code>resourceServer</code>, and JWKS
-            key count from any real Open Payments endpoint (e.g.{" "}
-            <code className="small">https://ilp.interledger-test.dev/your-handle</code>).
+            Check asset code, scale, and endpoints for any Open Payments wallet URL.
           </p>
           <div className="field">
             <label htmlFor="op-inspect-url">Wallet Address URL or $Pointer</label>

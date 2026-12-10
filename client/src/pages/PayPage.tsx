@@ -175,10 +175,10 @@ export function PayPage() {
   if (!request) return <PageSkeleton rows={1} />;
 
   return (
-    <div className="page" style={{ maxWidth: 680 }}>
-      <p className="kicker">Customer-Controlled Payment</p>
-      <h1>{request.merchant.name}</h1>
-      <p className="muted">{request.description}</p>
+    <div className="page" style={{ maxWidth: 580 }}>
+      <p className="kicker">Checkout</p>
+      <h1 style={{ fontSize: 30 }}>{request.merchant.name}</h1>
+      <p className="muted" style={{ marginBottom: 8 }}>{request.description}</p>
 
       <nav className="stepper" aria-label="Payment progress">
         {STEP_LIST.map((item, idx) => {
@@ -250,10 +250,9 @@ export function PayPage() {
 
       {step === "source" && (
         <div className="card">
-          <h3>Select payment source</h3>
+          <h3>Choose Payment Source</h3>
           <p className="small muted">
-            Choose a simulated participating provider. No live banking passwords or PINs are
-            collected.
+            Select a simulated provider. No PINs or passwords required.
           </p>
           <div className="grid" style={{ marginTop: 12, gap: 10 }} role="radiogroup" aria-label="Payment source">
             {providers.map((p) => {
@@ -269,9 +268,13 @@ export function PayPage() {
                 >
                   <div>
                     <strong>{p.shortName}</strong>
-                    <div className="small muted">{p.description}</div>
+                    <div className="small muted">Simulated {p.kind.replace("_", " ")}</div>
                   </div>
-                  {selected && <CheckCircle2 size={20} color="#2563EB" aria-hidden="true" />}
+                  {selected ? (
+                    <CheckCircle2 size={20} color="#2563EB" aria-hidden="true" />
+                  ) : (
+                    <span className="badge muted">Select</span>
+                  )}
                 </button>
               );
             })}

@@ -74,11 +74,10 @@ export function SimulatorPage() {
 
   return (
     <div className="page">
-      <div className="kicker">Provider Integration &amp; Sandbox Console</div>
-      <h1>Participating Provider Adapters</h1>
+      <div className="kicker">Provider Console</div>
+      <h1>Providers &amp; Sandbox</h1>
       <p className="lede">
-        Inspect participating simulated adapters, capabilities, error states, and sandbox fee or
-        settlement latency controls. Active registry: <code>{data.adapter.adapterName}</code>.
+        Manage simulated campus rails, service fees, or inspect live Interledger Open Payments.
       </p>
 
       <div className="kpi-grid">
@@ -303,8 +302,8 @@ export function SimulatorPage() {
 
       <ProtocolInspector
         steps={traceRequest?.protocolSteps}
-        title="Live Protocol & GNAP Sequence Inspector (150 ETB Sample)"
-        defaultOpen
+        title="Protocol & GNAP Sequence Inspector"
+        defaultOpen={false}
       />
 
       <OpenPaymentsTestnetPanel onCompleted={() => void loadEvents()} />

@@ -29,7 +29,7 @@ export function CustomerPage() {
     e.preventDefault();
     const id = extractRequestId(manual);
     if (!id) {
-      setError("Enter a payment link or request id (pr_…).");
+      setError("Enter a valid payment link or request ID (pr_…).");
       return;
     }
     navigate(`/pay/${id}`);
@@ -39,19 +39,13 @@ export function CustomerPage() {
 
   if (!session) {
     return (
-      <div className="page card" style={{ maxWidth: 560 }}>
-        <div className="kicker">Customer Workspace</div>
-        <h1>Signed out</h1>
-        <p className="muted">
-          You have logged out of your customer session. Sign in to access your dashboard, scan QR
-          codes, or view transaction history.
-        </p>
+      <div className="page card" style={{ maxWidth: 520 }}>
+        <div className="kicker">Customer Wallet</div>
+        <h1>Sign in to continue</h1>
+        <p className="muted">Choose a customer profile to scan QR codes and pay merchants.</p>
         <div className="actions">
           <Link className="btn btn-primary" to="/auth">
-            Sign in / Create account
-          </Link>
-          <Link className="btn" to="/demo">
-            Quick Start
+            Sign in
           </Link>
         </div>
       </div>
@@ -60,44 +54,48 @@ export function CustomerPage() {
 
   return (
     <div className="page">
-      <div className="kicker">Customer Application</div>
-      <h1>Welcome, {data.customer.name}</h1>
-      <p className="muted" style={{ margin: 0 }}>
-        Payment identity: <span className="mono">{data.customer.paymentPointer}</span> ·{" "}
-        {data.customer.campus}
-      </p>
-
-      <div className="actions">
-        <Link className="btn btn-primary" to="/customer/scan">
-          <QrCode size={16} aria-hidden="true" /> Scan QR to Pay
-        </Link>
-        {data.sampleRequestId && (
-          <Link className="btn btn-navy" to={`/pay/${data.sampleRequestId}`}>
-            <Play size={16} aria-hidden="true" /> Pay 150 ETB Sample
+      {/* Top Wallet Identity Card */}
+      <section
+        className="card"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 16,
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          <div className="kicker">Customer Wallet</div>
+          <h1 style={{ fontSize: 28, marginBottom: 4 }}>{data.customer.name}</h1>
+          <div className="mono small muted">{data.customer.paymentPointer}</div>
+        </div>
+        <div className="actions" style={{ marginTop: 0 }}>
+          <Link className="btn btn-primary" to="/customer/scan">
+            <QrCode size={16} aria-hidden="true" /> Scan QR
           </Link>
-        )}
-        <Link className="btn" to="/customer/history">
-          <History size={16} aria-hidden="true" /> History
-        </Link>
-        <Link className="btn" to="/auth">
-          Switch Account
-        </Link>
-      </div>
+          {data.sampleRequestId && (
+            <Link className="btn btn-navy" to={`/pay/${data.sampleRequestId}`}>
+              <Play size={16} aria-hidden="true" /> Pay 150 ETB
+            </Link>
+          )}
+          <Link className="btn" to="/auth">
+            Switch
+          </Link>
+        </div>
+      </section>
 
-      <div className="grid grid-2" style={{ marginTop: 22 }}>
+      <div className="grid grid-2" style={{ marginTop: 18 }}>
+        {/* Pay by Link */}
         <form className="card" onSubmit={openRequest} noValidate>
-          <h3>Initiate payment by link or ID</h3>
-          <p className="small muted">
-            Paste a merchant payment link or request reference to resolve its quote and authorize
-            safely.
-          </p>
+          <h3>Pay by Link or ID</h3>
           <div className="field" style={{ marginTop: 12 }}>
-            <label htmlFor="manual">Payment link or request ID</label>
+            <label htmlFor="manual">Payment link or ID</label>
             <input
               id="manual"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="pr_sample_lunch150 or https://…/pay/pr_…"
+              placeholder="pr_sample_lunch150"
             />
           </div>
           {error && (
@@ -106,19 +104,17 @@ export function CustomerPage() {
             </p>
           )}
           <button className="btn btn-navy" type="submit">
-            Resolve Request <ArrowRight size={15} aria-hidden="true" />
+            Continue <ArrowRight size={15} aria-hidden="true" />
           </button>
         </form>
 
+        {/* Payment Sources */}
         <section className="card">
           <h3>
             <Wallet size={17} color="#2563EB" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            Available Payment Sources
+            Connected Accounts (Simulated)
           </h3>
-          <p className="small muted">
-            Simulated participating accounts available in this prototype environment.
-          </p>
-          <div className="grid" style={{ gap: 10, marginTop: 12 }}>
+          <div className="grid" style={{ gap: 8, marginTop: 12 }}>
             {providers.map((p) => (
               <div
                 key={p.id}
@@ -126,16 +122,12 @@ export function CustomerPage() {
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  gap: 10,
                   padding: "10px 12px",
-                  borderRadius: 12,
+                  borderRadius: 10,
                   border: "1px solid var(--color-border)",
                 }}
               >
-                <div>
-                  <strong>{p.shortName}</strong>
-                  <div className="small muted">{p.description}</div>
-                </div>
+                <strong style={{ fontSize: 14 }}>{p.shortName}</strong>
                 <span className="badge muted">Simulated</span>
               </div>
             ))}
@@ -143,47 +135,54 @@ export function CustomerPage() {
         </section>
       </div>
 
-      <section className="card" style={{ marginTop: 20 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>Recent transactions</h3>
-          <Link className="small" to="/customer/history" style={{ fontWeight: 600, color: "var(--color-primary)" }}>
-            View all history →
+      {/* Recent Activity */}
+      <section className="card" style={{ marginTop: 18 }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+            marginBottom: 10,
+          }}
+        >
+          <h3 style={{ margin: 0 }}>Recent Payments</h3>
+          <Link className="chip" to="/customer/history" style={{ textDecoration: "none" }}>
+            <History size={14} aria-hidden="true" /> All History
           </Link>
         </div>
         {txs.length === 0 ? (
-          <p className="muted small">
-            No transactions yet. Scan a QR code or open the 150 ETB cafeteria sample above.
+          <p className="muted small" style={{ margin: 0 }}>
+            No payments yet. Click <strong>Pay 150 ETB</strong> above to try a full checkout.
           </p>
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>When</th>
                   <th>Merchant</th>
-                  <th>Source → Destination</th>
-                  <th>Total debit</th>
+                  <th>Provider</th>
+                  <th>Total</th>
                   <th>Status</th>
-                  <th>Receipt</th>
+                  <th>When</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {txs.slice(0, 6).map((t) => (
                   <tr key={t.id}>
-                    <td>{when(t.createdAt)}</td>
                     <td>
-                      <div>{t.merchantName}</div>
+                      <strong>{t.merchantName}</strong>
                       <div className="small muted">{t.description}</div>
                     </td>
-                    <td className="small">
-                      {t.sourceProviderName} → {t.destinationProviderName}
-                    </td>
+                    <td className="small">{t.sourceProviderName}</td>
                     <td className="num">{etb(t.debitAmountEtb)}</td>
                     <td>
                       <StatusBadge status={t.status} />
                     </td>
+                    <td className="small muted">{when(t.createdAt)}</td>
                     <td>
-                      <Link to={`/receipt/${t.paymentRequestId}`}>View receipt</Link>
+                      <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
                     </td>
                   </tr>
                 ))}

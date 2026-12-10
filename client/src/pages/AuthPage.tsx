@@ -218,10 +218,9 @@ export function AuthPage() {
   return (
     <div className="pub-page">
       <div className="kicker">Workspace Access</div>
-      <h1>Sign In or Create a Payment Identity</h1>
+      <h1>Sign In or Create Account</h1>
       <p className="lede">
-        Choose an existing customer or merchant profile, or register a new reusable Payment Pointer.
-        Passwordless sandbox sign-in — bank PINs, passwords, and OTPs are never collected.
+        Pick a profile or register a new Payment Identity — no PINs or passwords required.
       </p>
 
       {session && (

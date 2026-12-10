@@ -38,36 +38,35 @@ const ECOSYSTEM_BENCHMARK = [
 
 const USE_CASE_CANVAS = [
   {
-    quadrant: "Quadrant 1 · Problem & Personas",
-    title: "Campus Queues, Cash Change & Multi-Wallet Silos",
-    body: "Jimma University students face peak-hour cafeteria queues and cash-change shortages, while campus shops, bookstores, and clinics juggle disconnected provider QRs or lack one unified reconciliation view.",
+    quadrant: "1 · Problem",
+    title: "Queues & Wallet Silos",
+    body: "Students face peak cafeteria queues and cash-change delays while shops manage disconnected wallets.",
   },
   {
-    quadrant: "Quadrant 2 · Open Payments & GNAP Flow",
-    title: "3-Resource Sequence + Safe-Pay Consent",
-    body: "1) Merchant generates Incoming Payment + QR ($unipay.sandbox/...), 2) Customer selects source FSP & locks Quote (integer ETB, scale 2), 3) Interactive IdP consent triggers GNAP continuation, 4) Outgoing Payment & webhooks update both ledgers.",
+    quadrant: "2 · Open Payments Flow",
+    title: "QR -> Quote -> Consent -> Pay",
+    body: "Incoming Payment QR ($pointer), locked Quote (ETB scale 2), GNAP consent, and instant confirmation.",
   },
   {
-    quadrant: "Quadrant 3 · Business Economics & Feasibility",
-    title: "ERP Reconciliation & Multi-Channel Consolidation",
-    body: "Campus vendors avoid duplicate POS devices and manual end-of-day notebook matching. Transparent configurable fee quotes and 1-click CSV exports lower bookkeeping friction while complementing EthSwitch/EIPS.",
+    quadrant: "3 · Economics",
+    title: "One Ledger & CSV Export",
+    body: "Replaces multi-POS overhead with unified multi-channel accounting while complementing EthSwitch.",
   },
   {
-    quadrant: "Quadrant 4 · NBE Policy & Social Impact",
-    title: "Privacy-First GNAP, Clinic Access & Inclusion",
-    body: "Never stores banking PINs or OTPs (delegated consent aligns with NBE open-banking sandbox goals), supports Assisted Access at JU Student Clinic Pharmacy, and structures EN / AM / OM localization slots for accessibility.",
+    quadrant: "4 · Policy & Inclusion",
+    title: "Zero PINs & Clinic Access",
+    body: "Privacy-first GNAP consent aligned with NBE sandbox rules, plus JU Clinic Assisted Pay.",
   },
 ] as const;
 
 export function ArchitecturePage() {
   return (
     <div className="pub-page">
-      <div className="kicker">Architecture, Use-Case Canvas &amp; Honest Scope</div>
-      <h1>UniPay Coordination &amp; Integration Layer</h1>
+      <div className="kicker">How UniPay Works</div>
+      <h1>Simple Architecture &amp; Scope</h1>
       <p className="lede">
-        UniPay Ethiopia is a unified payment experience and integration layer designed to complement
-        Ethiopia&apos;s EthSwitch and EIPS infrastructure. All participating providers in this
-        environment are simulated locally without moving real ETB.
+        UniPay connects customers, merchants, and participating providers through one clean checkout
+        and reconciliation layer. All campus providers shown here are simulated.
       </p>
 
       {/* 4-Quadrant Campus Open Payments Use-Case Canvas */}

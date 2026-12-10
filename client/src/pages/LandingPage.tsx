@@ -1,34 +1,46 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle2, Lock, QrCode, ShieldCheck, Sliders, Store, Wallet } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Code2,
+  Lock,
+  QrCode,
+  ShieldCheck,
+  Sliders,
+  Store,
+  Wallet,
+} from "lucide-react";
 
 export function LandingPage() {
   return (
     <div className="page">
       <section className="hero">
         <div>
-          <div className="kicker">Jimma University Campus Pilot</div>
-          <h1>One Payment Identity. Multiple Providers.</h1>
+          <div className="kicker">UniPay Campus · Jimma University Pilot</div>
+          <h1>One Connected Payment Experience Across Participating Providers.</h1>
           <p className="lede">
-            UniPay explores a simpler way for customers and merchants to transact across participating
-            financial service providers — without ever collecting a PIN or moving real funds.
+            A unified, Open Payments-powered payment experience and integration platform connecting
+            customers, merchants, and financial service providers — designed to complement existing
+            Ethiopian infrastructure such as EthSwitch and Ethiopay.
           </p>
-          <div className="trust-strip" aria-label="Prototype safeguards">
+          <div className="trust-strip" aria-label="Platform principles">
             <span className="trust-pill">
               <Lock size={14} color="#0f766e" aria-hidden="true" />
-              Zero PIN or OTP collection
+              Customer-controlled consent
             </span>
             <span className="trust-pill">
               <ShieldCheck size={14} color="#0f766e" aria-hidden="true" />
-              Simulated Provider Rail
+              Complements EthSwitch / EIPS
             </span>
             <span className="trust-pill">
               <CheckCircle2 size={14} color="#0f766e" aria-hidden="true" />
-              Explicit Customer Consent
+              Unified merchant reconciliation
             </span>
           </div>
           <div className="actions">
             <Link className="btn btn-primary" to="/demo">
-              Explore Demo <ArrowRight size={16} aria-hidden="true" />
+              Explore Prototype <ArrowRight size={16} aria-hidden="true" />
             </Link>
             <Link className="btn btn-navy" to="/merchant">
               <Store size={16} aria-hidden="true" /> Merchant Dashboard
@@ -36,19 +48,20 @@ export function LandingPage() {
           </div>
         </div>
 
-        <aside className="card card-accent" aria-label="Primary scenario summary">
-          <div className="kicker">Featured flow</div>
+        <aside className="card card-accent" aria-label="Campus scenario summary">
+          <div className="kicker">UniPay Campus MVP</div>
           <h3>150.00 ETB Cafeteria Lunch</h3>
           <p className="muted small" style={{ marginTop: 0 }}>
-            Interoperability path between a student funding source and a merchant payment identity.
+            One student pays with Simulated Bank A and another pays with Simulated Wallet B. Both
+            payments settle into one unified merchant dashboard.
           </p>
           <div className="row">
             <span>Customer source</span>
-            <strong>Abebe Kebede · CBE (Simulated)</strong>
+            <strong>Abebe Kebede · Bank A (CBE example)</strong>
           </div>
           <div className="row">
             <span>Merchant destination</span>
-            <strong>JU Cafeteria · Telebirr (Simulated)</strong>
+            <strong>JU Cafeteria · Wallet B (Telebirr example)</strong>
           </div>
           <div className="row">
             <span>Payment Pointer</span>
@@ -68,23 +81,30 @@ export function LandingPage() {
 
       <section className="grid grid-2" style={{ marginTop: 32 }}>
         <article className="card">
-          <h2>The campus friction</h2>
+          <h2>The problem we investigate</h2>
           <p className="muted">
-            At a Jimma University cafeteria or campus shop, a student may keep funds with one
-            provider while the merchant prefers another. Checkout then becomes a mix of extra
-            transfers, cash, change shortages, and screenshot confirmation. UniPay does not replace
-            EthSwitch or Ethiopay; it explores a shared request-and-authorize experience on top of
-            participating providers.
+            Ethiopia already has shared national payment infrastructure (such as EthSwitch, Ethiopay
+            Instant Payment System, interoperable QR, and Request-to-Pay). UniPay investigates a
+            specific gap on top of those rails: even when networks are interoperable, can customers,
+            small merchants, and developers still face inconsistent payment journeys, separate
+            channel reconciliation, and fragmented provider APIs?
           </p>
         </article>
         <article className="card">
-          <h2>The proposed layer</h2>
+          <h2>One coordinated ecosystem</h2>
           <ul className="muted" style={{ paddingLeft: 20, margin: "8px 0 0" }}>
-            <li>Reusable merchant payment identity (Payment Pointer).</li>
-            <li>QR code and payment-link requests for exact ETB amounts.</li>
-            <li>Supported payment-source selection before authorization.</li>
-            <li>Customer-controlled authorization with explicit fee &amp; recipient review.</li>
-            <li>Payment confirmation recorded only after simulated provider settlement.</li>
+            <li>
+              <strong>Customers:</strong> Choose a supported source, review fees, authorize
+              explicitly, and keep receipts.
+            </li>
+            <li>
+              <strong>Merchants:</strong> Create requests, share QR/links, confirm payments, and
+              reconcile channels in one place.
+            </li>
+            <li>
+              <strong>Providers &amp; developers:</strong> Connect through common{" "}
+              <code>PaymentProvider</code> adapter interfaces and Open Payments standards.
+            </li>
           </ul>
         </article>
       </section>
@@ -93,11 +113,11 @@ export function LandingPage() {
         <h2>How it works</h2>
         <div className="steps">
           {[
-            ["1", "Merchant request", "Cafeteria creates a 150 ETB lunch request."],
-            ["2", "Scan QR", "Student opens the payment link or scans the QR."],
-            ["3", "Select source", "Student picks a simulated provider such as CBE."],
-            ["4", "Review & authorize", "Quote, fees, and recipient are shown before approval."],
-            ["5", "Confirmation", "Merchant dashboard updates only after simulated success."],
+            ["1", "Merchant request", "Cafeteria creates a 150 ETB request and QR/link."],
+            ["2", "Scan & resolve", "Student opens the link; UniPay resolves the pointer."],
+            ["3", "Select source", "Student picks a supported bank or wallet rail."],
+            ["4", "Safe-Pay Quote", "Amount, illustrative fee, and recipient are reviewed."],
+            ["5", "Unified reconcile", "Merchant confirms and reconciles across channels."],
           ].map(([n, t, d]) => (
             <div className="step" key={n}>
               <b>{n}</b>
@@ -111,40 +131,37 @@ export function LandingPage() {
       </section>
 
       <section style={{ marginTop: 36 }}>
-        <h2>Technology &amp; Open Payments architecture</h2>
-        <p className="muted" style={{ maxWidth: "68ch", marginBottom: 16 }}>
-          This prototype models Open Payments concepts locally using a simulated provider adapter.
-          Live Open Payments HTTP APIs, Rafiki nodes, and Interledger packet routing are not active
-          in this demo.
+        <h2>How the technologies fit</h2>
+        <p className="muted" style={{ maxWidth: "70ch", marginBottom: 16 }}>
+          Open Payments and Interledger are not substitutes for Ethiopia&apos;s national switch.
+          UniPay models how open standards could coexist with and complement existing infrastructure.
         </p>
         <div className="grid grid-3">
           <article className="card">
             <Wallet size={20} color="#0f766e" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>Open Payments &amp; Payment Pointers</h3>
+            <h3 style={{ marginTop: 10 }}>Open Payments &amp; Rafiki</h3>
             <p className="small muted">
-              <strong>Open Payments</strong> defines a standard RESTful flow for third-party payment
-              initiation. <strong>Payment Pointers</strong> (e.g.{" "}
-              <code className="small">$unipay.demo/ju-cafeteria</code>) give merchants a reusable
-              receiving identity.
+              <strong>Open Payments</strong> standardizes Payment Pointers, Incoming Payments,
+              Quotes, and Outgoing Payments where supported. <strong>Rafiki</strong> provides a
+              potential open-source foundation for compatible services.
             </p>
           </article>
           <article className="card">
-            <QrCode size={20} color="#0f766e" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>Incoming, Quote &amp; Outgoing</h3>
+            <Building2 size={20} color="#0f766e" aria-hidden="true" />
+            <h3 style={{ marginTop: 10 }}>EthSwitch / EIPS Coexistence</h3>
             <p className="small muted">
-              <strong>Incoming Payments</strong> represent the merchant&apos;s request,{" "}
-              <strong>Quotes</strong> disclose send/receive amounts and demo fees, and{" "}
-              <strong>Outgoing Payments</strong> are created only after explicit customer consent.
+              <strong>EthSwitch / Ethiopay</strong> already powers national instant payments and
+              interoperable QR. UniPay is designed to complement approved national rails rather than
+              compete with or replace them.
             </p>
           </article>
           <article className="card">
-            <ShieldCheck size={20} color="#0f766e" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>Interledger Protocol &amp; Rafiki</h3>
+            <Code2 size={20} color="#0f766e" aria-hidden="true" />
+            <h3 style={{ marginTop: 10 }}>ILP &amp; Provider Adapters</h3>
             <p className="small muted">
-              <strong>Interledger (ILP)</strong> routes value across independent ledgers, while{" "}
-              <strong>Rafiki</strong> is open-source server software implementing Open Payments and
-              ILP. Both are represented conceptually here via{" "}
-              <code className="small">SimulatedProviderAdapter</code>.
+              <strong>Interledger (ILP)</strong> routes value between connected networks where
+              supported. In this prototype, <code>SimulatedProviderAdapter</code> represents two
+              simulated provider rails locally.
             </p>
           </article>
         </div>
@@ -152,13 +169,13 @@ export function LandingPage() {
 
       <div className="actions" style={{ marginTop: 28 }}>
         <Link className="btn" to="/customer">
-          <Store size={16} aria-hidden="true" /> Customer dashboard
+          <QrCode size={16} aria-hidden="true" /> Customer dashboard
         </Link>
         <Link className="btn" to="/simulator">
-          <Sliders size={16} aria-hidden="true" /> Provider simulator
+          <Sliders size={16} aria-hidden="true" /> Provider sandbox
         </Link>
         <Link className="btn" to="/architecture">
-          Architecture notes
+          Architecture &amp; scope
         </Link>
       </div>
     </div>

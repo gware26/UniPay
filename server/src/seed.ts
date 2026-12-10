@@ -31,18 +31,18 @@ export function createSeed(
       {
         id: SEEDED_IDS.cbe,
         name: "Commercial Bank of Ethiopia",
-        shortName: "CBE",
+        shortName: "CBE (Bank A)",
         kind: "bank",
         simulated: true,
-        description: "Illustrative bank source for the campus demo. Not a live CBE integration.",
+        description: "Simulated Bank A rail (illustrative CBE example). Not a live integration.",
       },
       {
         id: SEEDED_IDS.telebirr,
         name: "Telebirr",
-        shortName: "Telebirr",
+        shortName: "Telebirr (Wallet B)",
         kind: "mobile_money",
         simulated: true,
-        description: "Illustrative mobile-money destination. Not a live Telebirr integration.",
+        description: "Simulated Wallet B rail (illustrative Telebirr example). Not a live integration.",
       },
       {
         id: SEEDED_IDS.testWallet,

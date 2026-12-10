@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Copy, ExternalLink, PlusCircle, QrCode } from "lucide-react";
+import { Check, CheckSquare, Copy, Download, ExternalLink, PlusCircle, QrCode } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
@@ -21,6 +21,7 @@ export function MerchantPage() {
   const [requests, setRequests] = useState<PaymentRequest[]>([]);
   const [txs, setTxs] = useState<TransactionRecord[]>([]);
   const [copied, setCopied] = useState(false);
+  const [reconciledIds, setReconciledIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     void api.merchants().then(setMerchants);
@@ -66,6 +67,22 @@ export function MerchantPage() {
     [successfulTxs],
   );
 
+  const channelBreakdown = useMemo(() => {
+    const map = new Map<
+      string,
+      { channel: string; count: number; netEtb: number; feeEtb: number }
+    >();
+    for (const tx of successfulTxs) {
+      const key = tx.sourceProviderName || tx.sourceProviderId;
+      const cur = map.get(key) ?? { channel: key, count: 0, netEtb: 0, feeEtb: 0 };
+      cur.count += 1;
+      cur.netEtb += tx.receiveAmountEtb;
+      cur.feeEtb += tx.feeEtb;
+      map.set(key, cur);
+    }
+    return Array.from(map.values());
+  }, [successfulTxs]);
+
   const onCreate = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -99,6 +116,49 @@ export function MerchantPage() {
     setCopied(true);
   };
 
+  const toggleReconciled = (txId: string) => {
+    setReconciledIds((prev) => ({ ...prev, [txId]: !prev[txId] }));
+  };
+
+  const exportCsv = () => {
+    const headers = [
+      "Transaction ID",
+      "Request ID",
+      "Merchant Reference",
+      "Description",
+      "Source Channel",
+      "Destination Rail",
+      "Net Merchant ETB",
+      "Illustrative Fee ETB",
+      "Total Customer Debit ETB",
+      "Status",
+      "Reconciled",
+      "Timestamp",
+    ];
+    const rows = txs.map((t) => [
+      t.id,
+      t.paymentRequestId,
+      t.merchantReference,
+      `"${t.description.replace(/"/g, '""')}"`,
+      t.sourceProviderName,
+      t.destinationProviderName,
+      t.receiveAmountEtb.toFixed(2),
+      t.feeEtb.toFixed(2),
+      t.debitAmountEtb.toFixed(2),
+      t.status,
+      reconciledIds[t.id] ? "YES" : "NO",
+      t.createdAt,
+    ]);
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `unipay-${merchantId}-reconciliation.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (!session) {
     return (
       <div className="page card card-accent" style={{ maxWidth: 560 }}>
@@ -122,7 +182,7 @@ export function MerchantPage() {
 
   return (
     <div className="page">
-      <div className="kicker">Merchant workspace</div>
+      <div className="kicker">Merchant workspace · Unified Settlement &amp; Reconciliation</div>
       <h1>{merchant?.name ?? "Merchant"}</h1>
       <p className="muted" style={{ margin: 0 }}>
         Payment identity: <span className="mono">{merchant?.paymentPointer}</span> ·{" "}
@@ -135,11 +195,11 @@ export function MerchantPage() {
           <div className="kpi-value">{pendingRequests.length}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">Paid transactions</div>
+          <div className="kpi-label">Confirmed payments</div>
           <div className="kpi-value">{successfulTxs.length}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">Settled volume</div>
+          <div className="kpi-label">Unified settled volume</div>
           <div className="kpi-value">{etb(settledVolume)}</div>
         </div>
       </div>
@@ -258,6 +318,69 @@ export function MerchantPage() {
         </div>
       </div>
 
+      <section className="card" style={{ marginTop: 20 }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+            marginBottom: 10,
+          }}
+        >
+          <div>
+            <h3 style={{ margin: 0 }}>Channel reconciliation &amp; reports</h3>
+            <p className="small muted" style={{ margin: "4px 0 0" }}>
+              Payments from different customer sources appear in one unified ledger for
+              reconciliation.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn"
+            disabled={txs.length === 0}
+            onClick={exportCsv}
+          >
+            <Download size={15} aria-hidden="true" /> Export reconciliation CSV
+          </button>
+        </div>
+
+        {channelBreakdown.length === 0 ? (
+          <p className="muted small">
+            Complete a payment from Bank A (CBE example) or Wallet B (Telebirr example) to see
+            multi-channel reconciliation totals.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Customer funding channel</th>
+                  <th>Paid count</th>
+                  <th>Net merchant ETB</th>
+                  <th>Disclosed fees</th>
+                </tr>
+              </thead>
+              <tbody>
+                {channelBreakdown.map((row) => (
+                  <tr key={row.channel}>
+                    <td>
+                      <strong>{row.channel}</strong>
+                    </td>
+                    <td className="num">{row.count}</td>
+                    <td className="num">
+                      <strong>{etb(row.netEtb)}</strong>
+                    </td>
+                    <td className="num muted">{etb(row.feeEtb)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <div className="grid grid-2" style={{ marginTop: 20 }}>
         <section className="card">
           <h3>Payment requests ({pendingRequests.length} pending)</h3>
@@ -324,25 +447,53 @@ export function MerchantPage() {
                     <th>Item &amp; route</th>
                     <th>Amount</th>
                     <th>Status</th>
+                    <th>Reconcile</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {txs.map((t) => (
-                    <tr key={t.id}>
-                      <td>{when(t.createdAt)}</td>
-                      <td>
-                        <div>{t.description}</div>
-                        <div className="small muted">
-                          {t.sourceProviderName} → {t.destinationProviderName} ·{" "}
-                          <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
-                        </div>
-                      </td>
-                      <td className="num">{etb(t.receiveAmountEtb)}</td>
-                      <td>
-                        <StatusBadge status={t.status} />
-                      </td>
-                    </tr>
-                  ))}
+                  {txs.map((t) => {
+                    const isRec = Boolean(reconciledIds[t.id]);
+                    return (
+                      <tr key={t.id}>
+                        <td>{when(t.createdAt)}</td>
+                        <td>
+                          <div>{t.description}</div>
+                          <div className="small muted">
+                            {t.sourceProviderName} → {t.destinationProviderName} ·{" "}
+                            <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
+                          </div>
+                        </td>
+                        <td className="num">{etb(t.receiveAmountEtb)}</td>
+                        <td>
+                          <StatusBadge status={t.status} />
+                        </td>
+                        <td>
+                          {t.status === "SUCCEEDED" ? (
+                            <button
+                              type="button"
+                              aria-pressed={isRec}
+                              className={`chip chip-light`}
+                              style={
+                                isRec
+                                  ? {
+                                      background: "var(--color-ok-bg)",
+                                      color: "var(--color-ok)",
+                                      borderColor: "var(--color-ok-border)",
+                                    }
+                                  : undefined
+                              }
+                              onClick={() => toggleReconciled(t.id)}
+                            >
+                              <CheckSquare size={13} aria-hidden="true" />
+                              <span>{isRec ? "Reconciled" : "Mark"}</span>
+                            </button>
+                          ) : (
+                            <span className="small muted">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

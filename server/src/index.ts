@@ -72,12 +72,19 @@ function requestBaseUrl(req: express.Request): string {
 }
 
 const app = express();
+app.set("etag", false);
 app.use(
   cors({
     origin: process.env.VERCEL ? true : CLIENT_ORIGIN,
   }),
 );
 app.use(express.json({ limit: "64kb" }));
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  next();
+});
 
 app.get("/api/health", (_req, res) => {
   res.json({

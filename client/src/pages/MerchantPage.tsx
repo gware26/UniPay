@@ -43,11 +43,17 @@ export function MerchantPage() {
   useEffect(() => {
     if (!merchantId || session?.role !== "merchant") return;
     void load(merchantId);
+    const onFocus = () => {
+      void load(merchantId).then(() => refresh());
+    };
+    window.addEventListener("focus", onFocus);
     const timer = setInterval(() => {
-      void load(merchantId);
-      void refresh();
-    }, 3000);
-    return () => clearInterval(timer);
+      void load(merchantId).then(() => refresh());
+    }, 8000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(timer);
+    };
   }, [merchantId, session?.role]);
 
   useEffect(() => {

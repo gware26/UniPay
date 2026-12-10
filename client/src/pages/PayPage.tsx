@@ -1,38 +1,35 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, CheckCircle2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, CheckCircle2, Lock, ShieldAlert } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
-import { LOCALES, type Locale } from "../i18n";
 import { PageSkeleton } from "../components/Skeleton";
 import { ProtocolInspector } from "../components/ProtocolInspector";
 import { StatusBadge } from "../components/StatusBadge";
 import type { PaymentRequest, Provider } from "../types";
 
-type Step = "details" | "source" | "review" | "processing" | "result";
+type Step = "source" | "review" | "processing" | "result";
 
 const STEP_LIST: { key: Step; label: string }[] = [
-  { key: "details", label: "1. Request" },
-  { key: "source", label: "2. Provider" },
-  { key: "review", label: "3. Quote & Consent" },
-  { key: "processing", label: "4. Processing" },
-  { key: "result", label: "5. Result" },
+  { key: "source", label: "1. Provider" },
+  { key: "review", label: "2. Review & Approve" },
+  { key: "processing", label: "3. Processing" },
+  { key: "result", label: "4. Receipt" },
 ];
 
 export function PayPage() {
   const { id = "" } = useParams();
-  const { data, locale, setLocale } = useDemo();
+  const { data, refresh } = useDemo();
   const navigate = useNavigate();
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [sourceId, setSourceId] = useState("");
-  const [step, setStep] = useState<Step>("details");
+  const [step, setStep] = useState<Step>("source");
   const [error, setError] = useState<string | null>(null);
   const [duplicateTestMsg, setDuplicateTestMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const shieldCopy = LOCALES[locale];
   const currentStepIndex = STEP_LIST.findIndex((s) => s.key === step);
 
   useEffect(() => {
@@ -41,7 +38,7 @@ export function PayPage() {
       const preferred = data?.customer.defaultProviderId ?? list[0]?.id;
       if (preferred) setSourceId(preferred);
     });
-  }, [data]);
+  }, [data?.customer.defaultProviderId]);
 
   useEffect(() => {
     if (!id || !data) return;
@@ -63,13 +60,13 @@ export function PayPage() {
         } else if (resolved.status === "AWAITING_AUTHORIZATION" && resolved.quote) {
           setStep("review");
         } else {
-          setStep("details");
+          setStep("source");
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not resolve payment request");
+        setError(err instanceof Error ? err.message : "Could not load payment request");
       }
     })();
-  }, [id, data]);
+  }, [id, data?.customer.id]);
 
   useEffect(() => {
     if (step !== "processing" || !request) return;
@@ -84,6 +81,7 @@ export function PayPage() {
           ) {
             setRequest(latest);
             setStep("result");
+            void refresh();
           }
         })
         .catch(() => undefined);
@@ -100,7 +98,7 @@ export function PayPage() {
       setRequest(quoted);
       setStep("review");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Quote failed");
+      setError(err instanceof Error ? err.message : "Could not calculate quote");
     } finally {
       setBusy(false);
     }
@@ -133,9 +131,10 @@ export function PayPage() {
       const result = await api.process(authorized.id);
       setRequest(result);
       setStep("result");
+      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authorization failed");
-      setStep(request.quote ? "review" : "details");
+      setStep(request.quote ? "review" : "source");
     } finally {
       setBusy(false);
     }
@@ -153,20 +152,20 @@ export function PayPage() {
       setDuplicateTestMsg("Unexpected: duplicate request was not blocked.");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Duplicate blocked";
-      setDuplicateTestMsg(`Blocked by backend idempotency guard: ${msg}`);
+      setDuplicateTestMsg(`Duplicate protection active: ${msg}`);
     }
   };
 
   if (error && !request) {
     return (
-      <div className="page card" style={{ maxWidth: 620 }}>
-        <h1>Payment request not available</h1>
+      <div className="page card" style={{ maxWidth: 540 }}>
+        <h1>Request not found</h1>
         <p className="error" role="alert">
           {error}
         </p>
         <div className="actions">
           <Link className="btn" to="/customer">
-            Back to customer dashboard
+            Back to Wallet
           </Link>
         </div>
       </div>
@@ -175,12 +174,8 @@ export function PayPage() {
   if (!request) return <PageSkeleton rows={1} />;
 
   return (
-    <div className="page" style={{ maxWidth: 580 }}>
-      <p className="kicker">Checkout</p>
-      <h1 style={{ fontSize: 30 }}>{request.merchant.name}</h1>
-      <p className="muted" style={{ marginBottom: 8 }}>{request.description}</p>
-
-      <nav className="stepper" aria-label="Payment progress">
+    <div className="page" style={{ maxWidth: 560 }}>
+      <nav className="stepper" aria-label="Payment progress" style={{ marginTop: 0 }}>
         {STEP_LIST.map((item, idx) => {
           const stateClass =
             idx < currentStepIndex ? "done" : idx === currentStepIndex ? "active" : "";
@@ -190,71 +185,34 @@ export function PayPage() {
               className={`stepper-item ${stateClass}`}
               aria-current={idx === currentStepIndex ? "step" : undefined}
             >
-              {idx < currentStepIndex && <Check size={13} aria-hidden="true" />}
+              {idx < currentStepIndex && <Check size={12} aria-hidden="true" />}
               <span>{item.label}</span>
             </span>
           );
         })}
       </nav>
 
-      {step === "details" && (
-        <div className="card">
-          <div className="hero-preview-dark" style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 12, color: "#93C5FD", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              Requested Amount
-            </div>
-            <div className="num" style={{ fontFamily: "var(--font-display)", fontSize: 34, fontWeight: 800, marginTop: 4 }}>
-              {etb(request.amountEtb)}
-            </div>
-            <div className="mono small" style={{ color: "#CBD5E1", marginTop: 4 }}>
-              {request.merchant.paymentPointer}
-            </div>
-          </div>
-
-          <div className="row">
-            <span>Recipient merchant</span>
-            <strong>{request.merchant.name}</strong>
-          </div>
-          <div className="row">
-            <span>Destination rail</span>
-            <span>{request.destinationProvider.shortName} (Simulated)</span>
-          </div>
-          <div className="row">
-            <span>Reference</span>
-            <span className="mono small">{request.merchantReference}</span>
-          </div>
-          <div className="row" style={{ borderBottom: 0 }}>
-            <span>Status</span>
-            <StatusBadge status={request.status} />
-          </div>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="actions">
-            <button type="button" className="btn btn-primary" onClick={() => setStep("source")}>
-              Select payment source
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={busy}
-              onClick={() => void authorize(false)}
-            >
-              Cancel payment
-            </button>
-          </div>
-        </div>
-      )}
-
+      {/* Step 1: Request Details + Choose Provider in One Calm Card */}
       {step === "source" && (
         <div className="card">
-          <h3>Choose Payment Source</h3>
-          <p className="small muted">
-            Select a simulated provider. No PINs or passwords required.
-          </p>
-          <div className="grid" style={{ marginTop: 12, gap: 10 }} role="radiogroup" aria-label="Payment source">
+          <div className="hero-preview-dark" style={{ marginBottom: 18 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 12, color: "#93C5FD", fontWeight: 700, letterSpacing: "0.08em" }}>
+                PAY TO MERCHANT
+              </span>
+              <StatusBadge status={request.status} />
+            </div>
+            <div style={{ fontSize: 16, fontWeight: 700, marginTop: 6 }}>{request.merchant.name}</div>
+            <div className="num" style={{ fontFamily: "var(--font-display)", fontSize: 36, fontWeight: 800, marginTop: 4 }}>
+              {etb(request.amountEtb)}
+            </div>
+            <div style={{ fontSize: 13, color: "#CBD5E1", marginTop: 4 }}>
+              {request.description} · Ref {request.merchantReference}
+            </div>
+          </div>
+
+          <h3 style={{ marginBottom: 10 }}>Select Payment Provider (Simulated)</h3>
+          <div className="grid" style={{ gap: 10 }} role="radiogroup" aria-label="Payment source">
             {providers.map((p) => {
               const selected = sourceId === p.id;
               return (
@@ -273,136 +231,28 @@ export function PayPage() {
                   {selected ? (
                     <CheckCircle2 size={20} color="#2563EB" aria-hidden="true" />
                   ) : (
-                    <span className="badge muted">Select</span>
+                    <span className="badge muted">Simulated</span>
                   )}
                 </button>
               );
             })}
           </div>
+
           {error && (
-            <p className="error" role="alert">
+            <p className="error" role="alert" style={{ marginTop: 10 }}>
               {error}
             </p>
           )}
+
           <div className="actions">
             <button
               type="button"
               className="btn btn-primary"
+              style={{ flex: 1 }}
               disabled={!sourceId || busy}
               onClick={() => void quote()}
             >
-              {busy ? "Generating quote…" : "Get quote"}
-            </button>
-            <button type="button" className="btn" onClick={() => setStep("details")}>
-              Back
-            </button>
-          </div>
-        </div>
-      )}
-
-      {step === "review" && request.quote && (
-        <div className="card">
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 12,
-              flexWrap: "wrap",
-              marginBottom: 14,
-            }}
-          >
-            <h3 style={{ margin: 0 }}>Review quote &amp; authorize</h3>
-            <select
-              aria-label="Language readiness selector"
-              value={locale}
-              onChange={(e) => setLocale(e.target.value as Locale)}
-              style={{
-                minHeight: 38,
-                border: "1px solid var(--color-border-strong)",
-                borderRadius: 10,
-                padding: "6px 10px",
-                fontSize: 13,
-                background: "var(--color-surface)",
-              }}
-            >
-              {(Object.keys(LOCALES) as Locale[]).map((code) => (
-                <option key={code} value={code}>
-                  {LOCALES[code].localeName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="alert-box alert-shield" style={{ marginBottom: 16 }}>
-            <ShieldCheck size={18} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-            <div>
-              <strong style={{ color: "var(--color-navy)" }}>{shieldCopy.safePayTitle}</strong>
-              <p className="small muted" style={{ margin: "4px 0 0" }}>
-                {shieldCopy.safePayRule}
-              </p>
-              {shieldCopy.translationNote && (
-                <p className="small muted" style={{ margin: "4px 0 0", fontStyle: "italic" }}>
-                  {shieldCopy.translationNote}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="row">
-            <span>Recipient merchant</span>
-            <strong>{request.merchant.name}</strong>
-          </div>
-          <div className="row">
-            <span>Payment identity</span>
-            <span className="mono small">{request.merchant.paymentPointer}</span>
-          </div>
-          <div className="row">
-            <span>Selected provider</span>
-            <span>{request.sourceProvider?.shortName} (Simulated)</span>
-          </div>
-          <div className="row">
-            <span>Destination rail</span>
-            <span>{request.destinationProvider.shortName} (Simulated)</span>
-          </div>
-          <div className="row">
-            <span>Reference</span>
-            <span className="mono small">{request.merchantReference}</span>
-          </div>
-          <div className="row">
-            <span>Requested amount</span>
-            <span className="num">{etb(request.amountEtb)}</span>
-          </div>
-          <div className="row">
-            <span>Illustrative service fee</span>
-            <span className="num">{etb(Number(request.quote.feeAmount.value) / 100)}</span>
-          </div>
-          <div className="row" style={{ borderBottom: 0 }}>
-            <span>Total amount</span>
-            <strong className="num" style={{ fontSize: 20, color: "var(--color-primary)" }}>
-              {etb(Number(request.quote.debitAmount.value) / 100)}
-            </strong>
-          </div>
-          <p className="small muted">
-            Fee is a configurable sandbox value, not an actual bank or wallet tariff. Authorization is
-            simulated — UniPay never asks for a bank PIN or OTP.
-          </p>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy}
-              onClick={() => void authorize(true)}
-            >
-              {busy ? "Authorizing…" : shieldCopy.approveLabel}
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => setStep("source")}>
-              Change provider
+              {busy ? "Loading quote…" : "Review & Continue"}
             </button>
             <button
               type="button"
@@ -410,44 +260,119 @@ export function PayPage() {
               disabled={busy}
               onClick={() => void authorize(false)}
             >
-              {shieldCopy.cancelLabel}
+              Cancel
             </button>
           </div>
         </div>
       )}
 
+      {/* Step 2: Review Fee & Explicitly Authorize */}
+      {step === "review" && request.quote && (
+        <div className="card">
+          <h2 style={{ marginBottom: 4 }}>Confirm Payment</h2>
+          <p className="small muted" style={{ marginBottom: 16 }}>
+            Review details before authorizing from your simulated account.
+          </p>
+
+          <div className="row">
+            <span>Paying to</span>
+            <strong>{request.merchant.name}</strong>
+          </div>
+          <div className="row">
+            <span>Description</span>
+            <span>{request.description}</span>
+          </div>
+          <div className="row">
+            <span>From</span>
+            <span>{request.sourceProvider?.shortName} (Simulated)</span>
+          </div>
+          <div className="row">
+            <span>To</span>
+            <span>{request.destinationProvider.shortName} (Simulated)</span>
+          </div>
+          <div className="row">
+            <span>Amount</span>
+            <span className="num">{etb(request.amountEtb)}</span>
+          </div>
+          <div className="row">
+            <span>Service fee (Simulated)</span>
+            <span className="num">{etb(Number(request.quote.feeAmount.value) / 100)}</span>
+          </div>
+          <div className="row" style={{ borderBottom: 0 }}>
+            <strong>Total debit</strong>
+            <strong className="num" style={{ fontSize: 22, color: "var(--color-primary)" }}>
+              {etb(Number(request.quote.debitAmount.value) / 100)}
+            </strong>
+          </div>
+
+          <div
+            className="small muted"
+            style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}
+          >
+            <Lock size={13} aria-hidden="true" />
+            <span>No bank PIN or OTP is ever collected here.</span>
+          </div>
+
+          {error && (
+            <p className="error" role="alert" style={{ marginTop: 10 }}>
+              {error}
+            </p>
+          )}
+
+          <div className="actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ flex: 1 }}
+              disabled={busy}
+              onClick={() => void authorize(true)}
+            >
+              {busy ? "Authorizing…" : "Approve Payment"}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => setStep("source")}>
+              Back
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={busy}
+              onClick={() => void authorize(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 3: Processing */}
       {step === "processing" && (
-        <div className="card center" role="status" aria-live="polite">
+        <div className="card center" role="status" aria-live="polite" style={{ padding: "40px 24px" }}>
           <div className="spinner" aria-hidden="true" />
-          <h3>Processing payment via {request.sourceProvider?.shortName ?? "provider"}…</h3>
-          <p className="muted" style={{ maxWidth: "44ch" }}>
-            Waiting for the provider adapter to confirm the result. UniPay never displays success
-            before confirmation.
+          <h3>Processing via {request.sourceProvider?.shortName ?? "provider"}…</h3>
+          <p className="muted small" style={{ margin: 0 }}>
+            Waiting for simulated provider settlement confirmation.
           </p>
         </div>
       )}
 
+      {/* Step 4: Confirmed Result & Receipt */}
       {step === "result" && (
         <div className="card" role="status" aria-live="polite">
           <div className="center" style={{ padding: "8px 0 18px" }}>
             <StatusBadge status={request.status} />
-            <h2 style={{ marginBottom: 4 }}>
-              {request.status === "SUCCEEDED" && "Payment succeeded"}
-              {request.status === "FAILED" && "Payment failed"}
-              {request.status === "CANCELLED" && "Payment cancelled"}
+            <h2 style={{ marginTop: 10, marginBottom: 4 }}>
+              {request.status === "SUCCEEDED" && "Payment Confirmed"}
+              {request.status === "FAILED" && "Payment Failed"}
+              {request.status === "CANCELLED" && "Payment Cancelled"}
             </h2>
             {request.failReason && (
-              <div className="alert-box alert-error" role="alert">
+              <div className="alert-box alert-error" role="alert" style={{ marginTop: 12, textAlign: "left" }}>
                 <ShieldAlert size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
                 <span>{request.failReason}</span>
               </div>
             )}
           </div>
 
-          <div className="row">
-            <span>Transaction / request reference</span>
-            <span className="mono small">{request.settlementReference ?? request.id}</span>
-          </div>
           <div className="row">
             <span>Merchant</span>
             <strong>{request.merchant.name}</strong>
@@ -457,56 +382,45 @@ export function PayPage() {
             <strong className="num">{etb(request.amountEtb)}</strong>
           </div>
           <div className="row">
-            <span>Source provider</span>
-            <span>{request.sourceProvider?.shortName ?? "Not selected"} (Simulated)</span>
+            <span>Provider</span>
+            <span>{request.sourceProvider?.shortName ?? "None"} (Simulated)</span>
           </div>
           <div className="row">
-            <span>Destination rail</span>
-            <span>{request.destinationProvider.shortName} (Simulated)</span>
-          </div>
-          <div className="row">
-            <span>Date and time</span>
-            <span>{when(request.processedAt ?? request.updatedAt)}</span>
+            <span>Reference</span>
+            <span className="mono small">{request.settlementReference ?? request.id}</span>
           </div>
           <div className="row" style={{ borderBottom: 0 }}>
-            <span>Status</span>
-            <StatusBadge status={request.status} />
+            <span>Time</span>
+            <span className="small muted">{when(request.processedAt ?? request.updatedAt)}</span>
           </div>
 
-          <p className="small muted" style={{ marginTop: 12 }}>
-            {request.disclaimer}
-          </p>
-
           {duplicateTestMsg && (
-            <div className="alert-box alert-shield" role="status" style={{ marginTop: 8 }}>
-              <ShieldCheck size={16} color="#2563EB" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+            <div className="alert-box alert-shield" role="status" style={{ marginTop: 12 }}>
+              <CheckCircle2 size={16} color="#2563EB" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>{duplicateTestMsg}</span>
             </div>
           )}
 
           <div className="actions">
             <Link className="btn btn-primary" to={`/receipt/${request.id}`}>
-              View receipt
+              View Receipt
             </Link>
             <Link className="btn" to="/customer">
-              Customer dashboard
-            </Link>
-            <Link className="btn" to="/customer/history">
-              History
+              Wallet
             </Link>
             <button type="button" className="btn" onClick={() => navigate("/merchant")}>
-              Merchant dashboard
+              Merchant POS
             </button>
             {request.status === "SUCCEEDED" && (
-              <button type="button" className="btn" onClick={() => void testDuplicate()}>
-                Test duplicate protection
+              <button type="button" className="chip" onClick={() => void testDuplicate()}>
+                Test Duplicate Block
               </button>
             )}
           </div>
         </div>
       )}
 
-      <ProtocolInspector steps={request.protocolSteps} />
+      <ProtocolInspector steps={request.protocolSteps} title="Technical Open Payments Details" />
     </div>
   );
 }

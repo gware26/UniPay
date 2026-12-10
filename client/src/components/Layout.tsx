@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Compass,
-  HandHelping,
+  History,
   Home,
   Layers,
   LogIn,
@@ -28,7 +27,6 @@ export function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const outcome = data?.demoConfig.defaultOutcome ?? "success";
-  const fee = data?.demoConfig.feeEtb ?? 2;
   const isPublic = PUBLIC_PATHS.has(pathname);
 
   const activeName =
@@ -44,60 +42,39 @@ export function Layout() {
     navigate("/auth");
   };
 
-  const publicFooter = (
-    <footer className="footer">
-      <div className="footer-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-        <div>
-          <h3>UniPay Ethiopia</h3>
-          <p className="small">
-            Unified campus payment coordination layer built on Open Payments concepts. Not a bank.
-          </p>
-        </div>
-        <div>
-          <h3>Simulated Environment</h3>
-          <p className="small">
-            Providers and payments are simulated unless connected with approved credentials.
-          </p>
-        </div>
-        <div>
-          <h3>Jimma University</h3>
-          <p className="small">
-            Group 4 Campus Pilot · Complements EthSwitch / EIPS rails.
-          </p>
-        </div>
-      </div>
-    </footer>
+  const sandboxBar = (
+    <div className="proto-bar" role="region" aria-label="Simulation notice">
+      <span>
+        <ShieldAlert size={13} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6 }} />
+        <strong>SIMULATED ENVIRONMENT.</strong> Providers &amp; balances are simulated — no real
+        money transferred.
+      </span>
+      <Link to="/simulator" className="proto-pill">
+        <Sliders size={12} aria-hidden="true" />
+        <span>Mode: {outcome === "failure" ? "Decline" : "Approve"}</span>
+      </Link>
+    </div>
   );
 
-  const workspaceFooter = (
+  const simpleFooter = (
     <footer className="footer" style={{ padding: "18px 0 32px" }}>
       <div
         className="footer-grid"
         style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}
       >
         <span className="small muted">
-          UniPay Ethiopia · Simulated Sandbox (no real ETB transferred)
+          UniPay Ethiopia · Simulated providers only (Bank A, Wallet B). Not a live bank.
         </span>
-        <Link className="small" to="/architecture" style={{ color: "var(--color-primary)", fontWeight: 600 }}>
-          Architecture &amp; Scope
-        </Link>
+        <div style={{ display: "flex", gap: 16 }}>
+          <Link className="small" to="/simulator" style={{ color: "var(--color-muted-foreground)" }}>
+            Sandbox
+          </Link>
+          <Link className="small" to="/architecture" style={{ color: "var(--color-primary)", fontWeight: 600 }}>
+            How it works
+          </Link>
+        </div>
       </div>
     </footer>
-  );
-
-  const disclaimerBar = (
-    <div className="proto-bar" role="region" aria-label="Simulation notice">
-      <span>
-        <ShieldAlert size={13} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6 }} />
-        <strong>SANDBOX.</strong> Simulated providers only — no real money transferred.
-      </span>
-      <Link to="/simulator" className="proto-pill">
-        <Sliders size={12} aria-hidden="true" />
-        <span>
-          {outcome === "failure" ? "Decline" : "Ready"} · {fee.toFixed(2)} ETB fee
-        </span>
-      </Link>
-    </div>
   );
 
   if (isPublic) {
@@ -106,23 +83,20 @@ export function Layout() {
         <a className="skip" href="#main">
           Skip to content
         </a>
-        {disclaimerBar}
+        {sandboxBar}
         <header className="pub-nav">
           <div className="pub-nav-inner">
             <Link to="/" className="brand">
-              <UniPayMark size={34} />
-              <span>
-                UniPay Ethiopia
-                <span className="brand-sub">Unified Payments</span>
-              </span>
+              <UniPayMark size={32} />
+              <span>UniPay</span>
             </Link>
-            <nav className="nav-links pub-nav-links-desktop" aria-label="Public navigation">
+            <nav className="nav-links pub-nav-links-desktop" aria-label="Main navigation">
               <NavLink to="/" end>
                 Home
               </NavLink>
               <NavLink to="/customer">Customer</NavLink>
               <NavLink to="/merchant">Merchant</NavLink>
-              <NavLink to="/architecture">How It Works</NavLink>
+              <NavLink to="/architecture">About</NavLink>
             </nav>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {session && activeName ? (
@@ -160,7 +134,7 @@ export function Layout() {
         <main id="main" tabIndex={-1}>
           <Outlet />
         </main>
-        {publicFooter}
+        {simpleFooter}
       </>
     );
   }
@@ -168,33 +142,30 @@ export function Layout() {
   const navItems = (
     <>
       <div className="sidebar-group" style={{ marginTop: 8 }}>
-        <div className="sidebar-label">Wallet &amp; POS</div>
-        <nav className="sidebar-nav" aria-label="Workspace navigation">
-          <NavLink to="/demo" onClick={() => setDrawerOpen(false)}>
-            <Compass size={17} aria-hidden="true" /> Quick Start
-          </NavLink>
+        <div className="sidebar-label">Pay &amp; Receive</div>
+        <nav className="sidebar-nav" aria-label="Primary navigation">
           <NavLink to="/customer" end onClick={() => setDrawerOpen(false)}>
-            <Wallet size={17} aria-hidden="true" /> Customer
+            <Wallet size={17} aria-hidden="true" /> Customer Wallet
           </NavLink>
           <NavLink to="/customer/scan" onClick={() => setDrawerOpen(false)}>
-            <QrCode size={17} aria-hidden="true" /> Scan QR
+            <QrCode size={17} aria-hidden="true" /> Scan &amp; Pay
+          </NavLink>
+          <NavLink to="/customer/history" onClick={() => setDrawerOpen(false)}>
+            <History size={17} aria-hidden="true" /> History
           </NavLink>
           <NavLink to="/merchant" onClick={() => setDrawerOpen(false)}>
-            <Store size={17} aria-hidden="true" /> Merchant
-          </NavLink>
-          <NavLink to="/assisted" onClick={() => setDrawerOpen(false)}>
-            <HandHelping size={17} aria-hidden="true" /> Assisted Pay
+            <Store size={17} aria-hidden="true" /> Merchant POS
           </NavLink>
         </nav>
       </div>
       <div className="sidebar-group">
-        <div className="sidebar-label">System</div>
-        <nav className="sidebar-nav" aria-label="Platform navigation">
+        <div className="sidebar-label">Controls</div>
+        <nav className="sidebar-nav" aria-label="Secondary navigation">
           <NavLink to="/simulator" onClick={() => setDrawerOpen(false)}>
-            <Sliders size={17} aria-hidden="true" /> Providers
+            <Sliders size={17} aria-hidden="true" /> Sandbox Controls
           </NavLink>
           <NavLink to="/architecture" onClick={() => setDrawerOpen(false)}>
-            <Layers size={17} aria-hidden="true" /> Architecture
+            <Layers size={17} aria-hidden="true" /> Technical Info
           </NavLink>
           <NavLink to="/" end onClick={() => setDrawerOpen(false)}>
             <Home size={17} aria-hidden="true" /> Home
@@ -209,16 +180,13 @@ export function Layout() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      {disclaimerBar}
+      {sandboxBar}
       <div className="app-shell">
         <aside className="sidebar" aria-label="Sidebar">
           <div>
             <Link to="/" className="brand">
-              <UniPayMark size={34} />
-              <span>
-                UniPay
-                <span className="brand-sub">Ethiopia</span>
-              </span>
+              <UniPayMark size={32} />
+              <span>UniPay</span>
             </Link>
             {navItems}
           </div>
@@ -263,7 +231,7 @@ export function Layout() {
         <div className="app-main-col">
           <div className="mobile-topbar">
             <Link to="/" className="brand">
-              <UniPayMark size={30} />
+              <UniPayMark size={28} />
               <span>UniPay</span>
             </Link>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -295,11 +263,11 @@ export function Layout() {
           <main id="main" tabIndex={-1} style={{ flex: 1 }}>
             <Outlet />
           </main>
-          {workspaceFooter}
+          {simpleFooter}
         </div>
       </div>
 
-      <nav className="mobile-bottom-nav" aria-label="Mobile quick navigation">
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         <NavLink to="/" end>
           <Home size={18} aria-hidden="true" />
           <span>Home</span>
@@ -318,7 +286,7 @@ export function Layout() {
         </NavLink>
         <NavLink to="/simulator">
           <Sliders size={18} aria-hidden="true" />
-          <span>Providers</span>
+          <span>Sandbox</span>
         </NavLink>
       </nav>
     </>

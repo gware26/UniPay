@@ -38,6 +38,7 @@ export interface Merchant {
   location: string;
   paymentPointer: string;
   destinationProviderId: string;
+  simulatedBalanceEtb: number;
 }
 
 export interface Customer {
@@ -46,6 +47,7 @@ export interface Customer {
   campus: string;
   paymentPointer: string;
   defaultProviderId: string;
+  simulatedBalanceEtb: number;
 }
 
 export interface IncomingPaymentResource {

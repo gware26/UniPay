@@ -1,154 +1,126 @@
-import { Link } from "react-router-dom";
-import { ArrowRight, Code2, Lock, QrCode, ShieldCheck, Store, Wallet } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Play, Store, Wallet } from "lucide-react";
+import { useDemo } from "../DemoContext";
 import { EthiopianGeometricAccent } from "../components/BrandMotif";
 
 export function LandingPage() {
+  const { data, loginAsCustomer, loginAsMerchant } = useDemo();
+  const navigate = useNavigate();
+
+  const enterCustomer = () => {
+    loginAsCustomer(data?.customer.id || "cst_abebe");
+    navigate("/customer");
+  };
+
+  const enterMerchant = () => {
+    loginAsMerchant(data?.merchant.id || "mch_ju_cafeteria");
+    navigate("/merchant");
+  };
+
   return (
-    <div className="pub-page">
-      {/* Calm, Immediate Hero */}
-      <section className="hero-grid">
-        <div style={{ position: "relative", zIndex: 1 }}>
-          <div className="kicker">UniPay Ethiopia · Open Payments</div>
-          <h1>One Payment Identity. Any Provider.</h1>
-          <p className="lede">
-            Customers pay campus merchants with one QR code from their preferred bank or wallet —
-            and merchants reconcile everything in one dashboard.
+    <div className="pub-page" style={{ maxWidth: 960 }}>
+      {/* Clean Hero */}
+      <section style={{ position: "relative", padding: "24px 0 12px" }}>
+        <EthiopianGeometricAccent className="hero-motif" />
+        <div style={{ position: "relative", zIndex: 1, maxWidth: 640 }}>
+          <div className="kicker">UniPay Ethiopia</div>
+          <h1 style={{ fontSize: "clamp(32px, 4.4vw, 48px)", marginBottom: 14 }}>
+            Different Providers. One Payment Experience.
+          </h1>
+          <p className="lede" style={{ fontSize: 18 }}>
+            Pay and receive payments through one connected platform.
           </p>
-
-          <div className="actions" style={{ marginTop: 24 }}>
-            <Link className="btn btn-primary" to="/pay/pr_sample_lunch150">
-              Try 150 ETB Checkout <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-            <Link className="btn btn-navy" to="/merchant">
-              <Store size={16} aria-hidden="true" /> Merchant POS
-            </Link>
-            <Link className="btn" to="/auth">
-              Sign In
-            </Link>
-          </div>
-
-          <div className="trust-strip" aria-label="Key principles">
-            <span className="trust-pill">
-              <Lock size={13} color="#2563EB" aria-hidden="true" />
-              Zero PINs collected
-            </span>
-            <span className="trust-pill">
-              <ShieldCheck size={13} color="#2563EB" aria-hidden="true" />
-              Customer consent first
-            </span>
-          </div>
         </div>
 
-        {/* Clean Single Preview Card */}
-        <div style={{ position: "relative" }}>
-          <EthiopianGeometricAccent className="hero-motif" />
-          <aside className="hero-preview" aria-label="Sample checkout card">
-            <div className="hero-preview-dark">
+        {/* Two Clear Entry Points */}
+        <div className="grid grid-2" style={{ marginTop: 32, position: "relative", zIndex: 1 }}>
+          <article className="card" style={{ display: "grid", gap: 14, alignContent: "space-between" }}>
+            <div>
               <div
                 style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: 12,
-                  color: "#93C5FD",
-                  marginBottom: 8,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  background: "var(--color-primary-soft)",
+                  color: "var(--color-primary)",
+                  display: "grid",
+                  placeItems: "center",
+                  marginBottom: 14,
                 }}
               >
-                <span>CAMPUS CHECKOUT</span>
-                <span className="mono">$unipay.sandbox/ju-cafeteria</span>
+                <Wallet size={22} aria-hidden="true" />
               </div>
-              <div style={{ fontSize: 14, color: "#CBD5E1" }}>Jimma University Cafeteria</div>
-              <div
-                className="num"
-                style={{
-                  fontFamily: "var(--font-display)",
-                  fontSize: 34,
-                  fontWeight: 800,
-                  marginTop: 4,
-                }}
-              >
-                150.00 ETB
-              </div>
+              <h2 style={{ fontSize: 22, marginBottom: 6 }}>Customer</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Make payments from your preferred provider with one scan.
+              </p>
             </div>
-
-            <div className="row">
-              <span>Pay from</span>
-              <strong>Simulated Bank A</strong>
-            </div>
-            <div className="row">
-              <span>Service fee</span>
-              <span className="num">2.00 ETB</span>
-            </div>
-            <div className="row" style={{ borderBottom: 0 }}>
-              <span>Total</span>
-              <strong className="num" style={{ color: "var(--color-primary)" }}>
-                152.00 ETB
-              </strong>
-            </div>
-            <div className="actions" style={{ marginTop: 14 }}>
-              <Link className="btn btn-primary" style={{ width: "100%" }} to="/pay/pr_sample_lunch150">
-                Open Live Flow <ArrowRight size={15} aria-hidden="true" />
+            <div className="actions" style={{ marginTop: 6 }}>
+              <button type="button" className="btn btn-primary" onClick={enterCustomer}>
+                Open Customer Wallet <ArrowRight size={15} aria-hidden="true" />
+              </button>
+              <Link className="btn" to="/pay/pr_sample_lunch150">
+                <Play size={14} aria-hidden="true" /> Pay 150 ETB
               </Link>
             </div>
-          </aside>
-        </div>
-      </section>
+          </article>
 
-      {/* Simple 3-Step Flow */}
-      <section style={{ marginTop: 44 }}>
-        <div className="kicker">Simple Flow</div>
-        <h2>Three Steps to Pay</h2>
-        <div className="grid grid-3" style={{ marginTop: 14 }}>
-          <div className="card">
-            <QrCode size={20} color="#2563EB" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>1. Merchant creates QR</h3>
-            <p className="small muted" style={{ margin: 0 }}>
-              Enter an ETB amount and share one QR code — no separate terminal needed per wallet.
-            </p>
-          </div>
-          <div className="card">
-            <Wallet size={20} color="#2563EB" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>2. Customer approves</h3>
-            <p className="small muted" style={{ margin: 0 }}>
-              Pick a provider, check the fee upfront, and tap approve with zero PIN entry here.
-            </p>
-          </div>
-          <div className="card">
-            <Store size={20} color="#16A34A" aria-hidden="true" />
-            <h3 style={{ marginTop: 10 }}>3. Instant confirmation</h3>
-            <p className="small muted" style={{ margin: 0 }}>
-              Both sides get a digital receipt and transactions reconcile in one merchant ledger.
-            </p>
-          </div>
+          <article className="card" style={{ display: "grid", gap: 14, alignContent: "space-between" }}>
+            <div>
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  background: "var(--color-surface-muted)",
+                  color: "var(--color-navy)",
+                  display: "grid",
+                  placeItems: "center",
+                  marginBottom: 14,
+                }}
+              >
+                <Store size={22} aria-hidden="true" />
+              </div>
+              <h2 style={{ fontSize: 22, marginBottom: 6 }}>Merchant</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Accept payments with instant QR codes and track received funds.
+              </p>
+            </div>
+            <div className="actions" style={{ marginTop: 6 }}>
+              <button type="button" className="btn btn-navy" onClick={enterMerchant}>
+                Open Merchant POS <ArrowRight size={15} aria-hidden="true" />
+              </button>
+              <Link className="btn" to="/auth">
+                Sign in / Register
+              </Link>
+            </div>
+          </article>
         </div>
-      </section>
 
-      {/* Clean Footer Strip */}
-      <section
-        className="card"
-        style={{
-          marginTop: 32,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 16,
-          flexWrap: "wrap",
-        }}
-      >
-        <div>
-          <strong style={{ color: "var(--color-navy)", fontSize: 16 }}>
-            Want to see the Open Payments protocol &amp; Interledger testnet?
-          </strong>
-          <p className="small muted" style={{ margin: "4px 0 0" }}>
-            Inspect live wallet metadata, GNAP flows, and how UniPay complements EthSwitch.
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link className="btn" to="/simulator">
-            <Code2 size={15} aria-hidden="true" /> Provider Console
-          </Link>
-          <Link className="btn btn-navy" to="/architecture">
-            How It Works
-          </Link>
+        {/* Concise Utility Bar */}
+        <div
+          className="card-subtle"
+          style={{
+            marginTop: 22,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <span className="small muted">
+            Preloaded scenario: Pay <strong>150 ETB</strong> to <strong>Jimma University Cafeteria</strong>{" "}
+            using simulated providers.
+          </span>
+          <div style={{ display: "flex", gap: 10 }}>
+            <Link className="chip" to="/simulator" style={{ textDecoration: "none" }}>
+              Sandbox Controls
+            </Link>
+            <Link className="chip" to="/architecture" style={{ textDecoration: "none" }}>
+              Technical Info
+            </Link>
+          </div>
         </div>
       </section>
     </div>

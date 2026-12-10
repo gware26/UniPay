@@ -398,12 +398,24 @@ export class PaymentProcessingService {
       const latest = this.store.data.paymentRequests.find((p) => p.id === request.id);
       if (!latest || latest.status !== "PROCESSING") return request;
 
+      const debitEtb = roundEtb(Number(latest.quote?.debitAmount.value ?? latest.amountEtb * 100) / 100);
+      const receiveEtb = roundEtb(Number(latest.quote?.receiveAmount.value ?? latest.amountEtb * 100) / 100);
+      const customerAccount = this.store.data.customers.find((c) => c.id === customer.id);
+      const merchantAccount = this.store.data.merchants.find((m) => m.id === merchant.id);
+
       latest.settlementReference = outcome.settlementReference;
       latest.providerTrace = outcome.providerTrace;
       latest.processedAt = new Date().toISOString();
       latest.updatedAt = latest.processedAt;
 
-      if (!outcome.succeeded) {
+      if (outcome.succeeded && customerAccount && customerAccount.simulatedBalanceEtb < debitEtb) {
+        assertTransition("PROCESSING", "FAILED");
+        latest.status = "FAILED";
+        latest.failReason = `Insufficient simulated balance (${customerAccount.simulatedBalanceEtb.toFixed(2)} ETB available, ${debitEtb.toFixed(2)} ETB required).`;
+        if (latest.outgoingPayment) latest.outgoingPayment.state = "FAILED";
+        this.transactions.record(latest, "FAILED");
+        this.notifications.emit("outgoing_payment.failed", latest.id, latest.failReason);
+      } else if (!outcome.succeeded) {
         assertTransition("PROCESSING", "FAILED");
         latest.status = "FAILED";
         latest.failReason = outcome.failureReason ?? "Simulated provider declined the payment.";
@@ -415,6 +427,12 @@ export class PaymentProcessingService {
         latest.status = "SUCCEEDED";
         latest.failReason = null;
         if (latest.outgoingPayment) latest.outgoingPayment.state = "SUCCEEDED";
+        if (customerAccount) {
+          customerAccount.simulatedBalanceEtb = roundEtb(customerAccount.simulatedBalanceEtb - debitEtb);
+        }
+        if (merchantAccount) {
+          merchantAccount.simulatedBalanceEtb = roundEtb(merchantAccount.simulatedBalanceEtb + receiveEtb);
+        }
         this.transactions.record(latest, "SUCCEEDED");
         this.notifications.emit(
           "outgoing_payment.completed",
@@ -512,6 +530,7 @@ export class PaymentServices {
       campus,
       paymentPointer: `$unipay.sandbox/${slug || "student"}-${id("u").slice(2, 6)}`,
       defaultProviderId: input.defaultProviderId,
+      simulatedBalanceEtb: 1000,
     };
     this.store.data.customers.push(customer);
     this.notifications.emit(
@@ -546,6 +565,7 @@ export class PaymentServices {
       location,
       paymentPointer: input.paymentPointer?.trim() || `$unipay.sandbox/${slug || "merchant"}`,
       destinationProviderId: input.destinationProviderId,
+      simulatedBalanceEtb: 0,
     };
     this.store.data.merchants.push(merchant);
     this.notifications.emit(

@@ -70,6 +70,7 @@ export function createSeed(
         location: "Main campus, Jimma University",
         paymentPointer: "$unipay.sandbox/ju-cafeteria",
         destinationProviderId: SEEDED_IDS.walletB,
+        simulatedBalanceEtb: 1200,
       },
       {
         id: SEEDED_IDS.bookstore,
@@ -78,6 +79,7 @@ export function createSeed(
         location: "Student union, Jimma University",
         paymentPointer: "$unipay.sandbox/ju-bookstore",
         destinationProviderId: SEEDED_IDS.testWallet,
+        simulatedBalanceEtb: 450,
       },
       {
         id: SEEDED_IDS.kiosk,
@@ -86,6 +88,7 @@ export function createSeed(
         location: "Main gate, Jimma University",
         paymentPointer: "$unipay.sandbox/ju-kiosk",
         destinationProviderId: SEEDED_IDS.bankA,
+        simulatedBalanceEtb: 300,
       },
       {
         id: SEEDED_IDS.pharmacy,
@@ -94,6 +97,7 @@ export function createSeed(
         location: "Student Clinic, Jimma University",
         paymentPointer: "$unipay.sandbox/ju-clinic-pharmacy",
         destinationProviderId: SEEDED_IDS.bankA,
+        simulatedBalanceEtb: 0,
       },
     ],
     customers: [
@@ -103,6 +107,7 @@ export function createSeed(
         campus: "Jimma University · Information Science",
         paymentPointer: "$unipay.sandbox/abebe",
         defaultProviderId: SEEDED_IDS.bankA,
+        simulatedBalanceEtb: 1250,
       },
       {
         id: SEEDED_IDS.customerTwo,
@@ -110,6 +115,7 @@ export function createSeed(
         campus: "Jimma University · Medicine",
         paymentPointer: "$unipay.sandbox/hanna",
         defaultProviderId: SEEDED_IDS.walletB,
+        simulatedBalanceEtb: 980,
       },
     ],
     paymentRequests: [

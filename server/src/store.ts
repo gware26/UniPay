@@ -38,6 +38,14 @@ export class JsonStore {
       if (!Array.isArray(parsed.events)) {
         parsed.events = [];
       }
+      parsed.merchants = (parsed.merchants ?? []).map((m) => ({
+        ...m,
+        simulatedBalanceEtb: typeof m.simulatedBalanceEtb === "number" ? m.simulatedBalanceEtb : 0,
+      }));
+      parsed.customers = (parsed.customers ?? []).map((c) => ({
+        ...c,
+        simulatedBalanceEtb: typeof c.simulatedBalanceEtb === "number" ? c.simulatedBalanceEtb : 1000,
+      }));
       return parsed;
     } catch {
       return createSeed(this.feeEtb, this.processDelayMs, this.publicAppUrl);

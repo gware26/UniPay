@@ -61,9 +61,16 @@ flowchart LR
 CREATED → RESOLVED → QUOTED → AWAITING_AUTHORIZATION → AUTHORIZED → PROCESSING → SUCCEEDED
 PROCESSING → FAILED
 CREATED | RESOLVED | QUOTED | AWAITING_AUTHORIZATION → CANCELLED
+CREATED | RESOLVED | QUOTED | AWAITING_AUTHORIZATION | AUTHORIZED → EXPIRED
 ```
 
 ---
+
+## 3. UI/UX Identity & Localization
+
+- **Warm Ethiopian Modern** dark interface (`#121110` background, `#1F1B18` surfaces, `#F59E0B` warm gold accent, `#10B981` emerald secondary accent, `#F9FAFB` primary text).
+- Full **English & Amharic (`አማርኛ`)** bilingual switcher (`Inter` + `Noto Sans Ethiopic`) covering navigation, landing, authentication, checkout, receipts, merchant POS, sandbox controls, and profile settings.
+- **Ethiopian `+251` Phone Support** with E.164 normalization across registration and account profile settings (`/profile`).
 
 ## 3. Open Payments, ILP, and Rafiki Distinction
 
@@ -77,9 +84,9 @@ CREATED | RESOLVED | QUOTED | AWAITING_AUTHORIZATION → CANCELLED
 
 ---
 
-## 4. Data Schema (JSON Store & Relational SQL Blueprint)
+## 4. Data Schema (JSON Store / Vercel Blob & Relational SQL Blueprint)
 
-Currently persisted in `server/data/store.json` locally (and `/tmp/unipay-demo/store.json` in Vercel Serverless) behind `JsonStore` so it deploys reliably with zero native build dependencies. Relational schema for PostgreSQL / SQLite migration:
+Persisted locally in `server/data/store.json` and on Vercel Serverless via **Private Vercel Blob** (`BLOB_READ_WRITE_TOKEN`) behind `JsonStore` (`sync()` / `flush()`). Relational schema for PostgreSQL / SQLite migration:
 
 ```sql
 CREATE TABLE providers (
@@ -148,21 +155,28 @@ CREATE TABLE transactions (
 | --- | --- | --- |
 | `GET` | `/api/health` | Service health & registered `ProviderRegistry` adapters |
 | `GET` | `/api/demo` | Initial seeded merchants, customers, providers, sample request, and config |
-| `POST` | `/api/auth/login` | Passwordless prototype login (`{ role, id }`) returning session token |
-| `POST` | `/api/auth/logout` | Records logout audit event |
+| `POST` | `/api/auth/login` | Email + scrypt password login (or seeded demo shortcut), returning HMAC session token (rate-limited) |
+| `POST` | `/api/auth/register` | Register Customer or Merchant (`PENDING_REVIEW`) with `+251` phone normalization (rate-limited) |
+| `POST` | `/api/auth/demo` | Instant evaluator login for seeded Customer / Merchant demo accounts (`Demo@123`) |
+| `GET` | `/api/auth/me` | Verify active Bearer session token |
+| `POST` | `/api/auth/logout` | Record sign-out audit event |
+| `POST` | `/api/auth/forgot-password` | Issue 15-minute SHA-256 sandbox recovery token for registered non-demo accounts (rate-limited) |
+| `POST` | `/api/auth/reset-password` | Reset password with valid sandbox recovery token (rate-limited) |
+| `PATCH` | `/api/account/profile` | Authenticated profile & `+251` phone / provider update |
 | `GET` / `POST` | `/api/customers` | List or register a demo customer profile |
 | `GET` / `POST` | `/api/merchants` | List or register a merchant profile |
 | `GET` | `/api/merchants/:id/summary` | Daily, monthly, and per-provider channel summary |
-| `GET` | `/api/merchants/:id/transactions` | Filterable by `providerId`, `status`, `q`, `minAmount`, `dateFrom` |
+| `GET` | `/api/merchants/:id/transactions` | Filterable by `providerId`, `status`, `q`, `minAmount`, `dateFrom`, `dateTo` |
 | `POST` | `/api/transactions/:id/reconcile` | Persist transaction reconciliation flag (`{ reconciled }`) |
-| `POST` | `/api/payment-requests` | Create merchant payment request + simulated incoming payment |
-| `GET` | `/api/payment-requests/:id` | Hydrated request details |
-| `POST` | `/api/payment-requests/:id/resolve` | Resolve Payment Pointer for a customer |
+| `POST` | `/api/payment-requests` | Create merchant payment request + simulated incoming payment (merchant-scoped) |
+| `GET` | `/api/payment-requests/:id` | Hydrated request details (expires automatically past `expiresAt`) |
+| `POST` | `/api/payment-requests/:id/resolve` | Resolve Payment Pointer for a customer (customer-scoped) |
 | `POST` | `/api/payment-requests/:id/quote` | Retrieve quote from selected provider adapter |
+| `POST` | `/api/payment-requests/:id/cancel` | Cancel request before completion (`feeEtb = 0`) |
 | `POST` | `/api/payments/:id/authorize` | Explicit customer consent (`autoProcess: false` stops at `AUTHORIZED`) |
 | `POST` | `/api/payments/:id/process` | Execute authorized payment through `ProviderRegistry` |
 | `GET` | `/api/payments/:id/status` | Poll backend payment status |
-| `GET` | `/api/receipts/:id` | Digital receipt payload for customer & merchant |
+| `GET` | `/api/receipts/:id` | Digital receipt payload for owning customer or merchant |
 | `GET` | `/api/events` | Audit & simulated Open Payments event log |
 | `PATCH` | `/api/demo/config` | Configure `defaultOutcome`, `feeEtb`, `processDelayMs` |
 | `POST` | `/api/demo/reset` | Reset sandbox state to initial seed |
@@ -196,13 +210,14 @@ With the server running (`npm run dev` or `node server/dist/index.js`):
 node scripts/api-check.mjs
 ```
 
-`scripts/api-check.mjs` verifies all 6 demonstration scenarios:
-1. `150 ETB` payment via **Demo Bank A** (`DemoBankAAdapter`)
+`scripts/api-check.mjs` verifies end-to-end prototype behavior:
+1. `150 ETB` payment via **Demo Bank A** (`DemoBankAAdapter`) and balance consistency
 2. Second payment via **Demo Wallet B** (`DemoWalletBAdapter`) with unified merchant summary
-3. Simulated provider failure (`FAILED`)
-4. Pre-authorization cancellation (`CANCELLED`)
-5. Transaction filtering (`providerId`, `status`, `minAmount`) & persistent reconciliation
+3. Simulated provider failure (`FAILED`) and request expiration (`EXPIRED`)
+4. Pre-authorization cancellation (`CANCELLED` with zero fee)
+5. Transaction filtering (`providerId`, `status`, `minAmount`, `dateFrom`, `dateTo`) & persistent reconciliation
 6. Duplicate payment rejection (`409 Conflict`)
+7. Role-based access control (`401` / `403`), cross-account IDOR protection, `+251` Ethiopian phone validation, `/api/account/profile` updates, and sandbox password recovery (while keeping seeded demo credentials protected)
 
 ---
 

@@ -73,6 +73,24 @@ function requestBaseUrl(req: express.Request): string {
 
 const app = express();
 app.set("etag", false);
+app.set("trust proxy", 1);
+
+const authBuckets = new Map<string, number[]>();
+
+function authRateLimit(bucket: string, maxRequests: number, windowMs: number): express.RequestHandler {
+  return (req, _res, next) => {
+    const now = Date.now();
+    const key = `${bucket}:${req.ip || "local"}`;
+    const recent = (authBuckets.get(key) ?? []).filter((ts) => now - ts < windowMs);
+    if (recent.length >= maxRequests) {
+      next(new HttpError(429, "Too many authentication attempts. Please wait a few minutes and try again."));
+      return;
+    }
+    recent.push(now);
+    authBuckets.set(key, recent);
+    next();
+  };
+}
 app.use(
   cors({
     origin: process.env.VERCEL ? true : CLIENT_ORIGIN,
@@ -129,7 +147,7 @@ app.get("/api/demo", (_req, res) => {
   });
 });
 
-app.post("/api/auth/login", async (req, res, next) => {
+app.post("/api/auth/login", authRateLimit("login", 30, 5 * 60_000), async (req, res, next) => {
   try {
     const emailBody = z
       .object({
@@ -162,7 +180,7 @@ app.post("/api/auth/login", async (req, res, next) => {
   }
 });
 
-app.post("/api/auth/register", async (req, res, next) => {
+app.post("/api/auth/register", authRateLimit("register", 20, 5 * 60_000), async (req, res, next) => {
   try {
     const body = z
       .object({
@@ -217,7 +235,7 @@ app.post("/api/auth/logout", async (req, res, next) => {
   }
 });
 
-app.post("/api/auth/forgot-password", async (req, res, next) => {
+app.post("/api/auth/forgot-password", authRateLimit("recovery", 10, 5 * 60_000), async (req, res, next) => {
   try {
     const body = z.object({ email: z.string().trim().email("Enter a valid email address") }).parse(req.body);
     await commitJson(res, auth.requestPasswordRecovery(body.email));
@@ -226,7 +244,7 @@ app.post("/api/auth/forgot-password", async (req, res, next) => {
   }
 });
 
-app.post("/api/auth/reset-password", async (req, res, next) => {
+app.post("/api/auth/reset-password", authRateLimit("recovery", 10, 5 * 60_000), async (req, res, next) => {
   try {
     const body = z
       .object({

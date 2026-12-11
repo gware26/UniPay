@@ -482,6 +482,58 @@ async function main() {
     throw new Error("voice command must never authorize payment directly");
   }
 
+  if (caps.addisAiConfigured) {
+    const omTts = await call("/api/voice/tts", {
+      method: "POST",
+      body: JSON.stringify({ text: "Baankii A fayyadami", locale: "om" }),
+    });
+    if (
+      !omTts.ok ||
+      omTts.provider !== "addis_ai" ||
+      typeof omTts.audioDataUri !== "string" ||
+      !omTts.audioDataUri.startsWith("data:audio/mpeg;base64,")
+    ) {
+      throw new Error(`expected Addis AI Afaan Oromo TTS audio, got ${JSON.stringify(omTts)}`);
+    }
+
+    const amTts = await call("/api/voice/tts", {
+      method: "POST",
+      body: JSON.stringify({ text: "መቶ ሃምሳ ብር", locale: "am" }),
+    });
+    if (
+      !amTts.ok ||
+      amTts.provider !== "addis_ai" ||
+      typeof amTts.audioDataUri !== "string" ||
+      !amTts.audioDataUri.startsWith("data:audio/mpeg;base64,")
+    ) {
+      throw new Error(`expected Addis AI Amharic TTS audio, got ${JSON.stringify(amTts)}`);
+    }
+
+    const omStt = await call("/api/voice/stt", {
+      method: "POST",
+      body: JSON.stringify({
+        audioBase64: omTts.audioDataUri,
+        mimeType: omTts.mimeType || "audio/mpeg",
+        locale: "om",
+      }),
+    });
+    if (!omStt.ok || omStt.provider !== "addis_ai" || !omStt.transcript?.trim()) {
+      throw new Error(`expected Addis AI Afaan Oromo STT transcript, got ${JSON.stringify(omStt)}`);
+    }
+
+    const aiFallback = await call("/api/voice/interpret", {
+      method: "POST",
+      body: JSON.stringify({
+        transcript: "maalan gochuu qaba amma?",
+        locale: "om",
+        requestId: voiceReq.id,
+      }),
+    });
+    if (!aiFallback.ok || !aiFallback.spokenReply?.trim()) {
+      throw new Error(`expected valid Addis AI fallback reply, got ${JSON.stringify(aiFallback)}`);
+    }
+  }
+
   await call("/api/auth/logout", { method: "POST" }, merchantAuth.token);
   await call("/api/demo/reset", { method: "POST" });
   console.log(

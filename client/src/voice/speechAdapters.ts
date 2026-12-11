@@ -1,3 +1,4 @@
+import { api } from "../api";
 import type { Locale } from "../i18n";
 
 export interface SpeechRecognitionResultEvent {
@@ -212,5 +213,262 @@ export class BrowserSpeechSynthesisAdapter implements SpeechSynthesisAdapter {
 
   stop(): void {
     if (this.isSupported) window.speechSynthesis.cancel();
+  }
+}
+
+function blobToDataUri(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Could not encode recorded audio."));
+      }
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read recorded audio."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export class AudioRecorderAdapter {
+  private recorder: MediaRecorder | null = null;
+  private stream: MediaStream | null = null;
+  private timer: number | null = null;
+  private cancelled = false;
+
+  get isSupported(): boolean {
+    return (
+      typeof window !== "undefined" &&
+      typeof MediaRecorder !== "undefined" &&
+      typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia)
+    );
+  }
+
+  private pickMimeType(): string {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+      return "audio/webm";
+    }
+    const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+    return candidates.find((c) => MediaRecorder.isTypeSupported(c)) ?? "audio/webm";
+  }
+
+  private cleanupStream(): void {
+    if (this.timer !== null) {
+      window.clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.stream) {
+      for (const track of this.stream.getTracks()) {
+        track.stop();
+      }
+      this.stream = null;
+    }
+    this.recorder = null;
+  }
+
+  async startRecording(options: {
+    maxDurationMs?: number;
+    onRecorded: (audioDataUri: string, mimeType: string) => void;
+    onError: (code: "not-allowed" | "error", msg: string) => void;
+    onEnd?: () => void;
+  }): Promise<void> {
+    if (!this.isSupported) {
+      options.onError("error", "Audio recording is unavailable in this browser.");
+      return;
+    }
+
+    this.cancelRecording();
+    this.cancelled = false;
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (this.cancelled) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+
+      this.stream = stream;
+      const mimeType = this.pickMimeType();
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      this.recorder = recorder;
+      const chunks: BlobPart[] = [];
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          chunks.push(ev.data);
+        }
+      };
+
+      recorder.onerror = () => {
+        this.cleanupStream();
+        options.onError("error", "Microphone recording failed.");
+        options.onEnd?.();
+      };
+
+      recorder.onstop = async () => {
+        const recordedMime = recorder.mimeType || mimeType || "audio/webm";
+        const wasCancelled = this.cancelled;
+        this.cleanupStream();
+        if (wasCancelled) {
+          options.onEnd?.();
+          return;
+        }
+        try {
+          const blob = new Blob(chunks, { type: recordedMime });
+          if (blob.size < 128) {
+            options.onError("error", "No audio was captured. Please hold or speak clearly.");
+            options.onEnd?.();
+            return;
+          }
+          const dataUri = await blobToDataUri(blob);
+          options.onRecorded(dataUri, recordedMime.split(";")[0]);
+        } catch (err) {
+          options.onError("error", err instanceof Error ? err.message : "Could not process recorded audio.");
+        } finally {
+          options.onEnd?.();
+        }
+      };
+
+      recorder.start();
+      this.timer = window.setTimeout(() => {
+        this.stopRecording();
+      }, options.maxDurationMs ?? 6000);
+    } catch (err) {
+      this.cleanupStream();
+      const name = err instanceof Error ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        options.onError("not-allowed", "Microphone permission denied.");
+      } else {
+        options.onError("error", err instanceof Error ? err.message : "Could not access microphone.");
+      }
+      options.onEnd?.();
+    }
+  }
+
+  stopRecording(): void {
+    if (this.timer !== null) {
+      window.clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.recorder && this.recorder.state !== "inactive") {
+      try {
+        this.recorder.stop();
+      } catch {
+        this.cleanupStream();
+      }
+    } else {
+      this.cleanupStream();
+    }
+  }
+
+  cancelRecording(): void {
+    this.cancelled = true;
+    this.stopRecording();
+  }
+}
+
+export class AddisAiTtsAdapter {
+  private readonly browser = new BrowserSpeechSynthesisAdapter();
+  private audio: HTMLAudioElement | null = null;
+  private generation = 0;
+
+  async speak(options: {
+    text: string;
+    locale: Locale;
+    rate?: number;
+    useAddisAi: boolean;
+    onStart?: () => void;
+    onEnd?: () => void;
+    onError?: () => void;
+    onEngineInfo?: (engine: "addis_ai" | "browser", usedNativeVoice: boolean, voiceName?: string) => void;
+  }): Promise<void> {
+    const gen = ++this.generation;
+    this.stopAudioOnly();
+    this.browser.stop();
+
+    if (options.useAddisAi && (options.locale === "am" || options.locale === "om")) {
+      try {
+        options.onStart?.();
+        const res = await api.voiceTts({
+          text: options.text,
+          locale: options.locale,
+        });
+        if (gen !== this.generation) return;
+
+        if (res.ok && res.audioDataUri) {
+          const audio = new Audio(res.audioDataUri);
+          this.audio = audio;
+          audio.playbackRate = options.rate ?? 1;
+          audio.onended = () => {
+            if (gen === this.generation && this.audio === audio) {
+              this.audio = null;
+              options.onEnd?.();
+            }
+          };
+          audio.onerror = () => {
+            if (gen === this.generation && this.audio === audio) {
+              this.audio = null;
+              options.onError?.();
+            }
+          };
+          options.onEngineInfo?.("addis_ai", true, res.voiceName);
+          await audio.play();
+          return;
+        }
+      } catch {
+        this.stopAudioOnly();
+        if (gen !== this.generation) return;
+        // Fall back gracefully to browser/caption mode below
+      }
+    }
+
+    if (gen !== this.generation) return;
+    const { usedNativeVoice } = this.browser.speak({
+      text: options.text,
+      locale: options.locale,
+      rate: options.rate,
+      onStart: options.onStart,
+      onEnd: options.onEnd,
+      onError: options.onError,
+    });
+    options.onEngineInfo?.("browser", usedNativeVoice);
+  }
+
+  private stopAudioOnly(): void {
+    if (this.audio) {
+      this.audio.onended = null;
+      this.audio.onerror = null;
+      try {
+        this.audio.pause();
+        this.audio.currentTime = 0;
+      } catch {
+        // ignore audio teardown race
+      }
+      this.audio = null;
+    }
+  }
+
+  pause(): void {
+    if (this.audio && !this.audio.paused) {
+      this.audio.pause();
+      return;
+    }
+    this.browser.pause();
+  }
+
+  resume(): void {
+    if (this.audio && this.audio.paused) {
+      void this.audio.play();
+      return;
+    }
+    this.browser.resume();
+  }
+
+  stop(): void {
+    this.generation += 1;
+    this.stopAudioOnly();
+    this.browser.stop();
   }
 }

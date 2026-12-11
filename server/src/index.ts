@@ -7,6 +7,7 @@ import { AuthService } from "./services/auth.js";
 import { HttpError, PaymentServices, PROTOTYPE_DISCLAIMER } from "./services/payments.js";
 import { OpenPaymentsTestnetService } from "./services/openPaymentsTestnet.js";
 import { getVoiceCapabilities, interpretVoiceCommand } from "./services/voice.js";
+import { isAddisAiConfigured, synthesizeWithAddisAi, transcribeWithAddisAi } from "./services/addisAi.js";
 import { SEEDED_IDS } from "./seed.js";
 import { id } from "./ids.js";
 
@@ -97,7 +98,14 @@ app.use(
     origin: process.env.VERCEL ? true : CLIENT_ORIGIN,
   }),
 );
-app.use(express.json({ limit: "64kb" }));
+const standardJsonParser = express.json({ limit: "64kb" });
+app.use((req, res, next) => {
+  if (req.path === "/api/voice/stt") {
+    next();
+    return;
+  }
+  standardJsonParser(req, res, next);
+});
 async function commitJson(res: express.Response, data: unknown, status = 200) {
   await store.flush();
   res.status(status).json(data);
@@ -468,7 +476,7 @@ app.get("/api/voice/capabilities", (_req, res) => {
   res.json(getVoiceCapabilities());
 });
 
-app.post("/api/voice/interpret", authRateLimit("voice", 60, 60_000), (req, res, next) => {
+app.post("/api/voice/interpret", authRateLimit("voice", 60, 60_000), async (req, res, next) => {
   try {
     const body = z
       .object({
@@ -516,7 +524,7 @@ app.post("/api/voice/interpret", authRateLimit("voice", 60, 60_000), (req, res, 
     }
 
     res.json(
-      interpretVoiceCommand({
+      await interpretVoiceCommand({
         transcript: body.transcript,
         locale: body.locale,
         context,
@@ -526,6 +534,94 @@ app.post("/api/voice/interpret", authRateLimit("voice", 60, 60_000), (req, res, 
     next(err);
   }
 });
+
+app.post("/api/voice/tts", authRateLimit("voice-tts", 60, 60_000), async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        text: z.string().trim().min(1).max(600),
+        locale: z.enum(["en", "am", "om"]),
+      })
+      .parse(req.body);
+
+    if (body.locale === "en" || !isAddisAiConfigured()) {
+      res.json({
+        ok: false,
+        fallbackToBrowser: true,
+        provider: "browser",
+      });
+      return;
+    }
+
+    const result = await synthesizeWithAddisAi({
+      text: body.text,
+      locale: body.locale,
+    });
+    if (!result) {
+      res.json({
+        ok: false,
+        fallbackToBrowser: true,
+        provider: "browser",
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      provider: "addis_ai",
+      fallbackToBrowser: false,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post(
+  "/api/voice/stt",
+  express.json({ limit: "3mb" }),
+  authRateLimit("voice-stt", 40, 60_000),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          audioBase64: z.string().min(16).max(2_800_000),
+          mimeType: z.string().trim().min(3).max(80).default("audio/webm"),
+          locale: z.enum(["en", "am", "om"]),
+        })
+        .parse(req.body);
+
+      if (body.locale === "en") {
+        throw new HttpError(400, "Server STT is configured for Amharic and Afaan Oromo; use browser speech for English.");
+      }
+      if (!isAddisAiConfigured()) {
+        throw new HttpError(503, "Addis AI speech recognition is not configured on this server.");
+      }
+
+      const rawBase64 = body.audioBase64.includes(",")
+        ? body.audioBase64.slice(body.audioBase64.indexOf(",") + 1)
+        : body.audioBase64;
+      const audioBuffer = Buffer.from(rawBase64, "base64");
+      if (audioBuffer.length < 32 || audioBuffer.length > 2 * 1024 * 1024) {
+        throw new HttpError(400, "Recorded audio clip is empty or exceeds the 2 MB limit.");
+      }
+
+      const sttResult = await transcribeWithAddisAi({
+        audioBuffer,
+        mimeType: body.mimeType,
+        locale: body.locale,
+      });
+
+      res.json({
+        ok: true,
+        provider: "addis_ai",
+        ...sttResult,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 app.post("/api/payment-requests", async (req, res, next) => {
   try {

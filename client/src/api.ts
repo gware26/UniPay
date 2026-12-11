@@ -188,6 +188,7 @@ export const api = {
   voiceCapabilities: () =>
     request<{
       externalCloudSpeechConfigured: boolean;
+      addisAiConfigured?: boolean;
       intentEngine: string;
       supportedLocales: Array<{
         code: "en" | "am" | "om";
@@ -208,6 +209,7 @@ export const api = {
       ok: boolean;
       intent: string;
       confidence: number;
+      engine?: "structured_rules" | "addis_ai";
       locale: "en" | "am" | "om";
       targetLocale?: "en" | "am" | "om";
       providerId?: string;
@@ -227,6 +229,33 @@ export const api = {
         | { type: "announce_status" }
         | { type: "show_help" };
     }>("/api/voice/interpret", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  voiceTts: (body: { text: string; locale: "en" | "am" | "om" }) =>
+    request<{
+      ok: boolean;
+      provider: "addis_ai" | "browser";
+      fallbackToBrowser: boolean;
+      audioDataUri?: string;
+      mimeType?: string;
+      voiceId?: string;
+      voiceName?: string;
+      durationSeconds?: number | null;
+      cached?: boolean;
+    }>("/api/voice/tts", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  voiceStt: (body: { audioBase64: string; mimeType: string; locale: "en" | "am" | "om" }) =>
+    request<{
+      ok: boolean;
+      provider: "addis_ai";
+      transcript: string;
+      model: string;
+      computeMs: number | null;
+      language: string;
+    }>("/api/voice/stt", {
       method: "POST",
       body: JSON.stringify(body),
     }),

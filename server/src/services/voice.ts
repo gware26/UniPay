@@ -1,4 +1,5 @@
 import type { PaymentState } from "../types.js";
+import { interpretWithAddisAiChat, isAddisAiConfigured } from "./addisAi.js";
 
 export type VoiceLocale = "en" | "am" | "om";
 
@@ -36,6 +37,7 @@ export interface VoiceInterpretResult {
   ok: true;
   intent: VoiceIntentType;
   confidence: number;
+  engine?: "structured_rules" | "addis_ai";
   locale: VoiceLocale;
   targetLocale?: VoiceLocale;
   providerId?: string;
@@ -57,12 +59,16 @@ export interface VoiceInterpretResult {
 }
 
 export function getVoiceCapabilities() {
+  const addisAiConfigured = isAddisAiConfigured();
   const externalCloudConfigured = Boolean(
-    process.env.GOOGLE_SPEECH_API_KEY || process.env.OPENAI_API_KEY,
+    addisAiConfigured || process.env.GOOGLE_SPEECH_API_KEY || process.env.OPENAI_API_KEY,
   );
   return {
+    addisAiConfigured,
     externalCloudSpeechConfigured: externalCloudConfigured,
-    intentEngine: "UniPay Structured Intent Classifier (Rule + Multilingual Lexicon)",
+    intentEngine: addisAiConfigured
+      ? "Addis AI (Addis-፩-አሌፍ) + UniPay Structured Safety Classifier"
+      : "UniPay Structured Intent Classifier (Rule + Multilingual Lexicon)",
     supportedLocales: [
       {
         code: "en" as const,
@@ -73,14 +79,22 @@ export function getVoiceCapabilities() {
       {
         code: "am" as const,
         name: "አማርኛ (Amharic)",
-        speechRecognitionMode: "browser_web_speech_if_supported_with_text_fallback",
-        textToSpeechMode: "browser_speech_synthesis_or_visual_captions",
+        speechRecognitionMode: addisAiConfigured
+          ? "addis_ai_scribe_stt_with_browser_fallback"
+          : "browser_web_speech_if_supported_with_text_fallback",
+        textToSpeechMode: addisAiConfigured
+          ? "addis_ai_voices_am_hamen"
+          : "browser_speech_synthesis_or_visual_captions",
       },
       {
         code: "om" as const,
         name: "Afaan Oromoo",
-        speechRecognitionMode: "hybrid_text_and_browser_fallback",
-        textToSpeechMode: "browser_speech_synthesis_or_visual_captions",
+        speechRecognitionMode: addisAiConfigured
+          ? "addis_ai_scribe_stt_oromo_with_text_fallback"
+          : "hybrid_text_and_browser_fallback",
+        textToSpeechMode: addisAiConfigured
+          ? "addis_ai_voices_om_leensaa"
+          : "browser_speech_synthesis_or_visual_captions",
       },
     ],
     safetyNotice:
@@ -141,13 +155,13 @@ function detectProviderMention(norm: string): {
   unavailableName?: string;
 } {
   if (
-    /\b(bank a|demo bank|baankii a|baankii)\b/.test(norm) ||
+    /\b(bank a|demo bank|baankii a|baankii|baanki)\b/.test(norm) ||
     containsAny(norm, ["ባንክ a", "ባንክ ኤ", "ባንክ"])
   ) {
     return { providerId: "prv_bank_a" };
   }
   if (
-    /\b(wallet b|demo wallet|waaleetii b|waaleetii)\b/.test(norm) ||
+    /\b(wallet b|demo wallet|waaleetii b|waaleetii|waletii)\b/.test(norm) ||
     containsAny(norm, ["ዋሌት b", "ዋሌት ቢ", "ዋሌት"])
   ) {
     return { providerId: "prv_wallet_b" };
@@ -162,11 +176,11 @@ function detectProviderMention(norm: string): {
   return {};
 }
 
-export function interpretVoiceCommand(input: {
+export async function interpretVoiceCommand(input: {
   transcript: string;
   locale: VoiceLocale;
   context?: VoiceInterpretContext;
-}): VoiceInterpretResult {
+}): Promise<VoiceInterpretResult> {
   const clean = normalizeText(input.transcript);
   const locale = input.locale;
   const ctx = input.context ?? {};
@@ -444,7 +458,9 @@ export function interpretVoiceCommand(input: {
 
   // 10. Prepare confirmation / Proceed (NEVER auto-executes debit — requires explicit tap!)
   if (
-    /\b(confirm|approve|continue|yes|proceed|review|next|kaffali|mirkaneessi|eeyyee)\b/.test(clean) ||
+    /\b(confirm|approve|continue|yes|proceed|review|next|kaffali|mirkaneessi|mirkaneesse|eeyyee)\b/.test(
+      clean,
+    ) ||
     containsAny(clean, ["ቀጥል", "አጽድቅ", "አዎ", "ክፈል"])
   ) {
     if (ctx.checkoutStep === "source") {
@@ -518,10 +534,27 @@ export function interpretVoiceCommand(input: {
     };
   }
 
+  // If deterministic classifier did not match cleanly, consult Addis AI NLU (strictly validated)
+  if (isAddisAiConfigured()) {
+    try {
+      const llmResult = await interpretWithAddisAiChat({
+        transcript: input.transcript,
+        locale,
+        context: ctx,
+      });
+      if (llmResult) {
+        return { ...llmResult, engine: "addis_ai" };
+      }
+    } catch {
+      // Gracefully fall back to structured response below on upstream timeout/error
+    }
+  }
+
   return {
     ok: true,
     intent: "UNKNOWN",
     confidence: 0.2,
+    engine: "structured_rules",
     locale,
     disambiguationRequired: true,
     spokenReply: localizedText(

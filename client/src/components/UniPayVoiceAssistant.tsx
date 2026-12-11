@@ -16,7 +16,8 @@ import { useDemo } from "../DemoContext";
 import { getCopy, localeShortLabels, localizeError, type Locale } from "../i18n";
 import type { PaymentRequest } from "../types";
 import {
-  BrowserSpeechSynthesisAdapter,
+  AddisAiTtsAdapter,
+  AudioRecorderAdapter,
   WebSpeechRecognitionAdapter,
 } from "../voice/speechAdapters";
 
@@ -53,7 +54,8 @@ export function UniPayVoiceAssistant({
   const copy = getCopy(locale);
 
   const asr = useMemo(() => new WebSpeechRecognitionAdapter(), []);
-  const tts = useMemo(() => new BrowserSpeechSynthesisAdapter(), []);
+  const recorder = useMemo(() => new AudioRecorderAdapter(), []);
+  const tts = useMemo(() => new AddisAiTtsAdapter(), []);
 
   const [voiceState, setVoiceState] = useState<VoiceState>("ready");
   const [paused, setPaused] = useState(false);
@@ -63,15 +65,37 @@ export function UniPayVoiceAssistant({
   const [assistantMessage, setAssistantMessage] = useState<string>(() => copy.voice.welcomePrompt);
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [noNativeVoiceHint, setNoNativeVoiceHint] = useState(false);
+  const [addisAiAvailable, setAddisAiAvailable] = useState(false);
+  const addisAiRef = useRef(false);
+  const micModeRef = useRef<"addis_ai" | "browser" | null>(null);
   const lastSpokenRef = useRef<string>("");
   const prevStatusRef = useRef<string>(request.status);
 
   useEffect(() => {
+    let cancelled = false;
+    api
+      .voiceCapabilities()
+      .then((cap) => {
+        if (cancelled) return;
+        const enabled = Boolean(cap.addisAiConfigured ?? cap.externalCloudSpeechConfigured);
+        addisAiRef.current = enabled;
+        setAddisAiAvailable(enabled);
+      })
+      .catch(() => {
+        // Ignore capability probe error; defaults cleanly to local fallback
+      });
     return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      recorder.cancelRecording();
       asr.stopListening();
       tts.stop();
     };
-  }, [asr, tts]);
+  }, [asr, recorder, tts]);
 
   const buildExplanationText = (loc: Locale = locale): string => {
     const c = getCopy(loc);
@@ -105,11 +129,13 @@ export function UniPayVoiceAssistant({
     lastSpokenRef.current = text;
     setAssistantMessage(text);
     setPaused(false);
+    setNoNativeVoiceHint(false);
 
-    const { usedNativeVoice } = tts.speak({
+    void tts.speak({
       text,
       locale: targetLocale,
       rate: slowRate ? 0.85 : 1.0,
+      useAddisAi: addisAiRef.current,
       onStart: () => setVoiceState("speaking"),
       onEnd: () => {
         setPaused(false);
@@ -119,8 +145,10 @@ export function UniPayVoiceAssistant({
         setPaused(false);
         setVoiceState(nextState);
       },
+      onEngineInfo: (_engine, usedNativeVoice) => {
+        setNoNativeVoiceHint(!usedNativeVoice);
+      },
     });
-    setNoNativeVoiceHint(!usedNativeVoice);
   };
 
   // Update assistant automatically when entering confirmation review or verified terminal status
@@ -207,8 +235,51 @@ export function UniPayVoiceAssistant({
 
   const toggleMic = () => {
     if (voiceState === "listening") {
-      asr.stopListening();
-      setVoiceState("ready");
+      if (micModeRef.current === "addis_ai") {
+        setVoiceState("processing");
+        recorder.stopRecording();
+      } else {
+        asr.stopListening();
+        setVoiceState("ready");
+      }
+      return;
+    }
+
+    const useAddisRecorder = addisAiRef.current && (locale === "am" || locale === "om") && recorder.isSupported;
+
+    if (useAddisRecorder) {
+      micModeRef.current = "addis_ai";
+      setFallbackNotice(null);
+      setTranscript("");
+      setVoiceState("listening");
+      tts.stop();
+
+      void recorder.startRecording({
+        maxDurationMs: 6000,
+        onRecorded: async (audioDataUri, mimeType) => {
+          setVoiceState("processing");
+          try {
+            const stt = await api.voiceStt({
+              audioBase64: audioDataUri,
+              mimeType,
+              locale,
+            });
+            if (stt.transcript.trim()) {
+              await submitCommand(stt.transcript.trim());
+            } else {
+              setFallbackNotice(copy.voice.micDeniedFallback);
+              setVoiceState("error");
+            }
+          } catch (err) {
+            setFallbackNotice(err instanceof Error ? err.message : copy.voice.micDeniedFallback);
+            setVoiceState("error");
+          }
+        },
+        onError: () => {
+          setFallbackNotice(copy.voice.micDeniedFallback);
+          setVoiceState("error");
+        },
+      });
       return;
     }
 
@@ -218,6 +289,7 @@ export function UniPayVoiceAssistant({
       return;
     }
 
+    micModeRef.current = "browser";
     setFallbackNotice(null);
     setTranscript("");
     setVoiceState("listening");
@@ -294,6 +366,23 @@ export function UniPayVoiceAssistant({
             <strong style={{ fontSize: 15.5 }}>{copy.voice.title}</strong>
             <span className={`badge ${stateColor}`} data-testid="voice-state-badge">
               {copy.voice.states[voiceState]}
+            </span>
+            <span
+              className="badge"
+              data-testid="voice-engine-badge"
+              style={
+                addisAiAvailable && locale !== "en"
+                  ? { borderColor: "var(--color-primary)", color: "var(--color-primary)" }
+                  : undefined
+              }
+            >
+              {locale === "am" && addisAiAvailable
+                ? "Addis AI · Hamen (AM)"
+                : locale === "om" && addisAiAvailable
+                  ? "Addis AI · Leensaa (OM)"
+                  : locale === "en"
+                    ? "Browser Speech (EN)"
+                    : "Captions + Web Speech"}
             </span>
           </div>
           <p className="small muted" style={{ margin: "4px 0 0" }}>

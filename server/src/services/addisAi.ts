@@ -45,7 +45,7 @@ export async function synthesizeWithAddisAi(input: {
     return { ...existing, cached: true };
   }
 
-  const clientRequestId = crypto.createHash("sha256").update(cacheKey).digest("hex").slice(0, 32);
+  const clientRequestId = crypto.randomUUID();
 
   const res = await fetch(`${ADDIS_BASE_URL}/api/v1/voice/generations`, {
     method: "POST",

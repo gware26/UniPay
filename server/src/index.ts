@@ -553,25 +553,34 @@ app.post("/api/voice/tts", authRateLimit("voice-tts", 60, 60_000), async (req, r
       return;
     }
 
-    const result = await synthesizeWithAddisAi({
-      text: body.text,
-      locale: body.locale,
-    });
-    if (!result) {
+    try {
+      const result = await synthesizeWithAddisAi({
+        text: body.text,
+        locale: body.locale,
+      });
+      if (!result) {
+        res.json({
+          ok: false,
+          fallbackToBrowser: true,
+          provider: "browser",
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        provider: "addis_ai",
+        fallbackToBrowser: false,
+        ...result,
+      });
+    } catch (ttsErr) {
+      console.warn("Addis AI TTS fallback:", ttsErr instanceof Error ? ttsErr.message : ttsErr);
       res.json({
         ok: false,
         fallbackToBrowser: true,
         provider: "browser",
       });
-      return;
     }
-
-    res.json({
-      ok: true,
-      provider: "addis_ai",
-      fallbackToBrowser: false,
-      ...result,
-    });
   } catch (err) {
     next(err);
   }

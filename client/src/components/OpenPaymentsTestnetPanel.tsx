@@ -118,7 +118,7 @@ export function OpenPaymentsTestnetPanel({ onCompleted }: { onCompleted?: () => 
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Globe size={18} color="#2563EB" aria-hidden="true" />
+          <Globe size={18} color="#F59E0B" aria-hidden="true" />
           <h3 style={{ margin: 0 }}>Interledger Open Payments Testnet Bridge</h3>
         </div>
         {status?.configured ? (
@@ -177,8 +177,9 @@ export function OpenPaymentsTestnetPanel({ onCompleted }: { onCompleted?: () => 
                 margin: "12px 0 0",
                 padding: "10px 12px",
                 borderRadius: "var(--radius-sm)",
-                background: "var(--color-navy)",
-                color: "#E2E8F0",
+                background: "var(--color-panel-dark)",
+                color: "#F9FAFB",
+                border: "1px solid var(--color-border)",
                 fontSize: 12,
                 overflowX: "auto",
               }}
@@ -196,12 +197,9 @@ export function OpenPaymentsTestnetPanel({ onCompleted }: { onCompleted?: () => 
 
           {completed && (
             <div
-              className="alert-box"
+              className="alert-box notice ok"
               style={{
                 marginTop: 10,
-                background: "var(--color-ok-bg)",
-                border: "1px solid var(--color-ok-border)",
-                color: "var(--color-ok-text)",
               }}
             >
               <CheckCircle2 size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
@@ -240,8 +238,9 @@ export function OpenPaymentsTestnetPanel({ onCompleted }: { onCompleted?: () => 
                   margin: "8px 0",
                   padding: "10px 12px",
                   borderRadius: "var(--radius-sm)",
-                  background: "var(--color-navy)",
-                  color: "#E2E8F0",
+                  background: "var(--color-panel-dark)",
+                  color: "#F9FAFB",
+                  border: "1px solid var(--color-border)",
                   fontSize: 12,
                   overflowX: "auto",
                 }}

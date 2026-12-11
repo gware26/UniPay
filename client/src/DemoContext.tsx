@@ -4,6 +4,17 @@ import type { Locale } from "./i18n";
 import type { DemoPayload, PublicUserAccount, UserRole } from "./types";
 
 const STORAGE_AUTH_KEY = "unipay_auth_v3";
+const STORAGE_LOCALE_KEY = "unipay_locale_v1";
+
+function loadStoredLocale(): Locale {
+  try {
+    const raw = localStorage.getItem(STORAGE_LOCALE_KEY);
+    if (raw === "am" || raw === "en") return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return "en";
+}
 
 export interface UserSession {
   role: UserRole;
@@ -76,6 +87,14 @@ interface DemoContextValue {
     settlementProviderId?: string;
   }) => Promise<AuthResponse>;
   loginDemo: (role: UserRole) => Promise<AuthResponse>;
+  updateProfile: (patch: {
+    fullName?: string;
+    phone?: string;
+    location?: string;
+    businessName?: string;
+    businessCategory?: string;
+    providerId?: string;
+  }) => Promise<void>;
   loginAsCustomer: (id: string) => Promise<void>;
   loginAsMerchant: (id: string) => Promise<void>;
   logout: () => void;
@@ -96,8 +115,21 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [authReady, setAuthReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [locale, setLocale] = useState<Locale>("en");
+  const [locale, setLocaleState] = useState<Locale>(() => loadStoredLocale());
   const [authState, setAuthState] = useState<StoredAuth | null>(() => loadStoredAuth());
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  const setLocale = (next: Locale) => {
+    setLocaleState(next);
+    try {
+      localStorage.setItem(STORAGE_LOCALE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const applyAuth = (res: AuthResponse, remember = true) => {
     const next: StoredAuth = { token: res.token, user: res.user };
@@ -190,6 +222,16 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         applyAuth(res, true);
         await refresh();
         return res;
+      },
+      updateProfile: async (patch) => {
+        const res = await api.updateProfile(patch);
+        if (authState) {
+          const remember = localStorage.getItem(STORAGE_AUTH_KEY) !== null;
+          const next: StoredAuth = { token: authState.token, user: res.user };
+          saveStoredAuth(next, remember);
+          setAuthState(next);
+        }
+        await refresh();
       },
       loginAsCustomer: async (id) => {
         const res = id === "cst_abebe" ? await api.authDemo("customer") : await api.authLogin({ role: "customer", id });

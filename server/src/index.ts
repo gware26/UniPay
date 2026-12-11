@@ -217,6 +217,49 @@ app.post("/api/auth/logout", async (req, res, next) => {
   }
 });
 
+app.post("/api/auth/forgot-password", async (req, res, next) => {
+  try {
+    const body = z.object({ email: z.string().trim().email("Enter a valid email address") }).parse(req.body);
+    await commitJson(res, auth.requestPasswordRecovery(body.email));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/auth/reset-password", async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        email: z.string().trim().email("Enter a valid email address"),
+        token: z.string().trim().min(4, "Recovery token is required"),
+        newPassword: z.string().min(6, "Password must be at least 6 characters").max(128),
+      })
+      .parse(req.body);
+    await commitJson(res, auth.confirmPasswordReset(body));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch("/api/account/profile", async (req, res, next) => {
+  try {
+    const user = requireAuth(req);
+    const body = z
+      .object({
+        fullName: z.string().trim().min(2).max(80).optional(),
+        phone: z.string().trim().max(24).optional(),
+        location: z.string().trim().max(120).optional(),
+        businessName: z.string().trim().max(80).optional(),
+        businessCategory: z.string().trim().max(60).optional(),
+        providerId: z.string().optional(),
+      })
+      .parse(req.body);
+    await commitJson(res, auth.updateProfile(user.id, body));
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.post("/api/demo/reset", async (_req, res, next) => {
   try {
     const data = payments.reset();

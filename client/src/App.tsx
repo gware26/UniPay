@@ -16,9 +16,16 @@ import { MerchantPage } from "./pages/MerchantPage";
 import { AssistedAccessPage } from "./pages/AssistedAccessPage";
 import { SimulatorPage } from "./pages/SimulatorPage";
 import { ArchitecturePage } from "./pages/ArchitecturePage";
+import { ProfilePage } from "./pages/ProfilePage";
 import type { UserRole } from "./types";
 
-function ProtectedRoute({ role, children }: { role: UserRole; children: ReactElement }) {
+function ProtectedRoute({
+  role,
+  children,
+}: {
+  role?: UserRole;
+  children: ReactElement;
+}) {
   const { session, authReady } = useDemo();
   const location = useLocation();
 
@@ -30,7 +37,7 @@ function ProtectedRoute({ role, children }: { role: UserRole; children: ReactEle
     return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
   }
 
-  if (session.role !== role) {
+  if (role && session.role !== role) {
     return <Navigate to={session.role === "merchant" ? "/merchant" : "/customer"} replace />;
   }
 
@@ -75,6 +82,14 @@ export default function App() {
           element={
             <ProtectedRoute role="merchant">
               <MerchantPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
             </ProtectedRoute>
           }
         />

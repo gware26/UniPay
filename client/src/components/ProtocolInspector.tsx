@@ -58,7 +58,7 @@ export function ProtocolInspector({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <Code2 size={18} color="#2563EB" aria-hidden="true" />
+          <Code2 size={18} color="#F59E0B" aria-hidden="true" />
           <h3 style={{ margin: 0 }}>{title}</h3>
           <span className="badge warn">SIMULATED PROTOCOL TRACE</span>
         </div>
@@ -121,8 +121,9 @@ export function ProtocolInspector({
                     margin: "10px 0 0",
                     padding: "10px 12px",
                     borderRadius: "var(--radius-sm)",
-                    background: "var(--color-navy)",
-                    color: "#E2E8F0",
+                    background: "var(--color-panel-dark)",
+                    color: "#F9FAFB",
+                    border: "1px solid var(--color-border)",
                     fontSize: 12,
                     overflowX: "auto",
                   }}

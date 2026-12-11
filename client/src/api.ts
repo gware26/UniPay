@@ -102,6 +102,37 @@ export const api = {
       method: "POST",
       body: JSON.stringify(id ? { id } : {}),
     }),
+  authForgotPassword: (email: string) =>
+    request<{
+      ok: boolean;
+      email: string;
+      sandboxResetToken: string;
+      expiresAt: string;
+      simulated: boolean;
+    }>("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  authResetPassword: (body: { email: string; token: string; newPassword: string }) =>
+    request<{ ok: boolean; email: string }>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateProfile: (body: {
+    fullName?: string;
+    phone?: string;
+    location?: string;
+    businessName?: string;
+    businessCategory?: string;
+    providerId?: string;
+  }) =>
+    request<{ ok: boolean; user: PublicUserAccount; account: Customer | Merchant }>(
+      "/api/account/profile",
+      {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      },
+    ),
   events: () => request<SimulatedEvent[]>("/api/events"),
   providers: () => request<Provider[]>("/api/providers"),
   merchants: () => request<Merchant[]>("/api/merchants"),

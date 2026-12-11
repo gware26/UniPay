@@ -5,14 +5,16 @@ import { Check, Copy, ExternalLink, PlusCircle, QrCode, RefreshCw } from "lucide
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
+import { getCopy, localizeError } from "../i18n";
 import { StatusBadge } from "../components/StatusBadge";
 import { PageSkeleton } from "../components/Skeleton";
 import type { PaymentRequest, TransactionRecord } from "../types";
 
-type RequestStatusFilter = "ALL" | "SUCCEEDED" | "PENDING" | "FAILED" | "CANCELLED";
+type RequestStatusFilter = "ALL" | "SUCCEEDED" | "PENDING" | "FAILED" | "CANCELLED" | "EXPIRED";
 
 export function MerchantPage() {
-  const { data, session, user, refresh } = useDemo();
+  const { data, session, user, refresh, locale } = useDemo();
+  const copy = getCopy(locale);
   const merchantId = session?.role === "merchant" ? session.id : data?.merchant.id ?? "";
   const [amount, setAmount] = useState("150");
   const [description, setDescription] = useState("Lunch");
@@ -36,7 +38,8 @@ export function MerchantPage() {
       setTxs(t);
       setSelectedId((prev) => (prev && r.some((x) => x.id === prev) ? prev : r[0]?.id ?? null));
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load merchant records.");
+      const msg = err instanceof Error ? err.message : copy.errors.generic;
+      setLoadError(localizeError(msg, locale));
     }
   };
 
@@ -62,7 +65,6 @@ export function MerchantPage() {
     };
   }, []);
 
-  // Always prefer live refreshed data.merchant / data.merchants so balance stays in sync
   const merchant = useMemo(
     () =>
       data?.merchant.id === merchantId
@@ -98,11 +100,11 @@ export function MerchantPage() {
     setCopied(false);
     const amountEtb = Number(amount);
     if (!Number.isFinite(amountEtb) || amountEtb < 0.01 || amountEtb > 1000000) {
-      setError("Amount must be between 0.01 and 1,000,000 ETB.");
+      setError(copy.errors.amountInvalid);
       return;
     }
     if (!description.trim()) {
-      setError("Description is required.");
+      setError(copy.errors.descriptionRequired);
       return;
     }
     try {
@@ -115,7 +117,8 @@ export function MerchantPage() {
       setSelectedId(req.id);
       await load(merchantId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create request");
+      const msg = err instanceof Error ? err.message : copy.errors.generic;
+      setError(localizeError(msg, locale));
     }
   };
 
@@ -127,7 +130,7 @@ export function MerchantPage() {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
     } catch {
-      setLoadError("Clipboard blocked by browser. Copy the link directly from Pay as Customer.");
+      setError(locale === "am" ? "ሊንኩን ከገጹ መቅዳት አልተቻለም።" : "Copy the link directly below.");
     }
   };
 
@@ -135,9 +138,7 @@ export function MerchantPage() {
     setReconcileBusyId(tx.id);
     try {
       const updated = await api.reconcileTx(tx.id, !tx.reconciled);
-      setTxs((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not update reconciliation status.");
+      setTxs((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     } finally {
       setReconcileBusyId(null);
     }
@@ -147,8 +148,7 @@ export function MerchantPage() {
 
   return (
     <div className="page" style={{ maxWidth: 960 }}>
-      {/* Clean Merchant Header Card */}
-      <section className="card" style={{ background: "var(--color-navy)", color: "#FFFFFF", border: 0 }}>
+      <section className="card hero-wallet-card">
         <div
           style={{
             display: "flex",
@@ -159,8 +159,15 @@ export function MerchantPage() {
           }}
         >
           <div>
-            <div style={{ fontSize: 12, color: "#93C5FD", fontWeight: 700, letterSpacing: "0.08em" }}>
-              SIMULATED MERCHANT BALANCE
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--color-primary)",
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+              }}
+            >
+              {copy.merchant.totalSettled.toUpperCase()}
             </div>
             <div
               className="num"
@@ -171,49 +178,48 @@ export function MerchantPage() {
                 marginTop: 4,
               }}
             >
-              {etb(merchant?.simulatedBalanceEtb ?? 0)}
+              {etb(merchant?.simulatedBalanceEtb ?? 0, locale)}
             </div>
             <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <strong>{merchant?.name}</strong>
-              <span className="mono small" style={{ color: "#CBD5E1" }}>
-                {merchant?.paymentPointer}
-              </span>
+              <span className="mono small muted">{merchant?.paymentPointer}</span>
               {user?.verificationStatus === "PENDING_REVIEW" ? (
-                <span className="badge warn">Pending Verification</span>
+                <span className="badge warn">{copy.merchant.verificationPending}</span>
               ) : (
-                <span className="badge ok">Verified Demo</span>
+                <span className="badge ok">{copy.merchant.verificationApproved}</span>
               )}
             </div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="chip"
-                onClick={() => {
-                  if (merchantId) {
-                    void load(merchantId);
-                    void refresh();
-                  }
-                }}
-                aria-label="Refresh merchant data"
-                style={{ background: "rgba(255,255,255,0.1)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
-              >
-                <RefreshCw size={13} aria-hidden="true" /> Refresh
-              </button>
+            <button
+              type="button"
+              className="chip hero-ghost-btn"
+              onClick={() => {
+                if (merchantId) {
+                  void load(merchantId);
+                  void refresh();
+                }
+              }}
+              aria-label="Refresh merchant data"
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+            </button>
+            <Link className="chip hero-ghost-btn" to="/profile">
+              {copy.nav.profile}
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Main 2-Column POS: Create Request + Live QR */}
       <div className="grid grid-2" style={{ marginTop: 18 }}>
         <form className="card" onSubmit={onCreate} noValidate>
-          <h3 style={{ marginBottom: 10 }}>Create Payment Request</h3>
+          <h3 style={{ marginBottom: 10 }}>{copy.merchant.createTitle}</h3>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
             {[
-              ["Lunch · 150 ETB", "150", "Lunch"],
-              ["Tea · 45 ETB", "45", "Tea & Snack"],
-              ["Clinic Rx · 120 ETB", "120", "Clinic Prescription"],
+              [locale === "am" ? "ምሳ · 150 ብር" : "Lunch · 150 ETB", "150", "Lunch"],
+              [locale === "am" ? "ሻይ · 45 ብር" : "Tea · 45 ETB", "45", "Tea & Snack"],
+              [locale === "am" ? "ክሊኒክ · 120 ብር" : "Clinic Rx · 120 ETB", "120", "Clinic Prescription"],
             ].map(([label, pAmt, pDesc]) => (
               <button
                 key={label}
@@ -230,7 +236,7 @@ export function MerchantPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="amount">Amount (ETB)</label>
+            <label htmlFor="amount">{copy.merchant.amountLabel}</label>
             <input
               id="amount"
               type="number"
@@ -242,21 +248,22 @@ export function MerchantPage() {
             />
           </div>
           <div className="field">
-            <label htmlFor="desc">Description</label>
+            <label htmlFor="desc">{copy.merchant.descLabel}</label>
             <input
               id="desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              placeholder={copy.merchant.descPlaceholder}
               required
             />
           </div>
           <div className="field">
-            <label htmlFor="ref">Reference (optional)</label>
+            <label htmlFor="ref">{copy.merchant.extRefLabel}</label>
             <input
               id="ref"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
-              placeholder="e.g. COUNTER-01"
+              placeholder={copy.merchant.extRefPlaceholder}
             />
           </div>
           {error && (
@@ -264,8 +271,8 @@ export function MerchantPage() {
               {error}
             </p>
           )}
-          <button className="btn btn-primary" type="submit" style={{ width: "100%" }}>
-            <PlusCircle size={16} aria-hidden="true" /> Generate QR &amp; Link
+          <button className="btn btn-primary" type="submit" style={{ width: "100%", marginTop: 14 }}>
+            <PlusCircle size={16} aria-hidden="true" /> {copy.merchant.createBtn}
           </button>
         </form>
 
@@ -273,59 +280,73 @@ export function MerchantPage() {
           {activeRequest ? (
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <h3 style={{ margin: 0 }}>Payment QR</h3>
+                <h3 style={{ margin: 0 }}>{copy.merchant.activeQrTitle}</h3>
                 <StatusBadge status={activeRequest.status} />
               </div>
-              <p style={{ margin: "6px 0 12px" }}>
-                {activeRequest.description} ·{" "}
-                <strong className="num">{etb(activeRequest.amountEtb)}</strong>
-              </p>
 
-              {activeRequest.status === "SUCCEEDED" && (
-                <div
-                  className="alert-box"
-                  style={{
-                    background: "var(--color-ok-bg)",
-                    border: "1px solid var(--color-ok-border)",
-                    color: "var(--color-ok-text)",
-                    marginBottom: 12,
-                  }}
-                >
-                  <Check size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span>
-                    Paid via <strong>{activeRequest.sourceProvider?.shortName ?? "provider"}</strong>
-                  </span>
+              <div style={{ textAlign: "center", marginTop: 14 }}>
+                <div className="num" style={{ fontFamily: "var(--font-display)", fontSize: 28, fontWeight: 800 }}>
+                  {etb(activeRequest.amountEtb, locale)}
                 </div>
-              )}
-
-              <div className="qr-box" aria-label="Payment request QR code">
-                <QRCodeSVG value={activeRequest.paymentLink} size={172} />
+                <div className="small muted">{activeRequest.description}</div>
               </div>
 
-              <div className="actions" style={{ marginTop: 14 }}>
-                <button className="btn" type="button" onClick={() => void copyLink()}>
-                  {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                  <span>{copied ? "Copied" : "Copy Link"}</span>
+              <div className="qr-box" style={{ marginTop: 14 }}>
+                <QRCodeSVG
+                  value={activeRequest.paymentLink}
+                  size={184}
+                  level="M"
+                  fgColor="#121110"
+                  bgColor="#FFFFFF"
+                />
+              </div>
+
+              <div
+                className="mono small muted"
+                style={{
+                  marginTop: 12,
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  background: "var(--color-surface-muted)",
+                  border: "1px solid var(--color-border)",
+                  wordBreak: "break-all",
+                }}
+              >
+                {activeRequest.paymentLink}
+              </div>
+
+              <div className="actions" style={{ marginTop: 12 }}>
+                <button type="button" className="btn" onClick={() => void copyLink()}>
+                  {copied ? (
+                    <>
+                      <Check size={14} color="#10B981" aria-hidden="true" /> {copy.merchant.copied}
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={14} aria-hidden="true" /> {copy.merchant.copyLink}
+                    </>
+                  )}
                 </button>
-                <Link className="btn btn-navy" to={`/pay/${activeRequest.id}`}>
-                  <ExternalLink size={15} aria-hidden="true" /> Pay as Customer
+                <Link className="btn btn-primary" to={`/pay/${activeRequest.id}`}>
+                  <ExternalLink size={14} aria-hidden="true" /> {copy.merchant.openAsCustomer}
                 </Link>
               </div>
             </>
           ) : (
-            <div className="center" style={{ padding: "36px 16px" }}>
-              <QrCode size={28} color="#64748B" aria-hidden="true" />
-              <h3 style={{ marginTop: 10 }}>No Active Request</h3>
-              <p className="muted small">Create a request on the left to display its QR code.</p>
+            <div className="center" style={{ padding: "48px 16px" }}>
+              <QrCode size={32} color="#A8A29E" aria-hidden="true" />
+              <strong style={{ marginTop: 6 }}>{copy.merchant.noQrTitle}</strong>
+              <p className="muted small" style={{ margin: 0 }}>
+                {copy.merchant.noQrBody}
+              </p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Received Payments & Requests */}
       <section className="card" style={{ marginTop: 18 }}>
         {loadError && (
-          <div className="alert-box alert-error" role="alert" style={{ marginBottom: 12 }}>
+          <div className="notice bad" role="alert" style={{ marginBottom: 14 }}>
             {loadError}
           </div>
         )}
@@ -334,29 +355,33 @@ export function MerchantPage() {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: 12,
+            gap: 10,
             flexWrap: "wrap",
             marginBottom: 14,
           }}
         >
-          <h3 style={{ margin: 0 }}>Requests &amp; Received Payments</h3>
+          <h3 style={{ margin: 0 }}>{copy.merchant.txTab}</h3>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }} role="group" aria-label="Filter status">
             <input
+              id="merchant-tx-search"
+              name="merchant-tx-search"
               type="search"
-              aria-label="Search payment requests"
-              placeholder="Search item or ref…"
+              aria-label={copy.merchant.filterSearch}
+              placeholder={copy.merchant.filterSearch}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{
                 minHeight: 34,
-                padding: "4px 10px",
+                padding: "4px 12px",
                 borderRadius: 999,
                 border: "1px solid var(--color-border-strong)",
+                background: "var(--color-surface-muted)",
+                color: "var(--color-foreground)",
                 fontSize: 13,
-                width: 170,
+                width: 190,
               }}
             />
-            {(["ALL", "SUCCEEDED", "PENDING", "FAILED", "CANCELLED"] as const).map((f) => (
+            {(["ALL", "SUCCEEDED", "PENDING", "FAILED", "CANCELLED", "EXPIRED"] as const).map((f) => (
               <button
                 key={f}
                 type="button"
@@ -373,7 +398,11 @@ export function MerchantPage() {
                 }
                 onClick={() => setStatusFilter(f)}
               >
-                {f === "ALL" ? "All" : f === "SUCCEEDED" ? "Paid" : f === "PENDING" ? "Pending" : f === "FAILED" ? "Failed" : "Cancelled"}
+                {f === "ALL"
+                  ? copy.merchant.filterStatus
+                  : f === "PENDING"
+                    ? copy.status.CREATED
+                    : copy.status[f]}
               </button>
             ))}
           </div>
@@ -381,18 +410,18 @@ export function MerchantPage() {
 
         {filteredRequests.length === 0 ? (
           <p className="muted small" style={{ margin: 0 }}>
-            No payment requests match this filter.
+            {copy.history.empty}
           </p>
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Item</th>
-                  <th>Provider</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>When</th>
+                  <th>{copy.merchant.descLabel}</th>
+                  <th>{copy.customer.providerCol}</th>
+                  <th>{copy.customer.amountCol}</th>
+                  <th>{copy.customer.statusCol}</th>
+                  <th>{copy.receipt.createdAt}</th>
                   <th />
                 </tr>
               </thead>
@@ -406,11 +435,11 @@ export function MerchantPage() {
                         <div className="mono small muted">{r.id}</div>
                       </td>
                       <td className="small muted">{tx?.sourceProviderName ?? "—"}</td>
-                      <td className="num">{etb(r.amountEtb)}</td>
+                      <td className="num">{etb(r.amountEtb, locale)}</td>
                       <td>
                         <StatusBadge status={r.status} />
                       </td>
-                      <td className="small muted">{when(r.updatedAt)}</td>
+                      <td className="small muted">{when(r.updatedAt, locale)}</td>
                       <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                         <button
                           type="button"
@@ -439,12 +468,15 @@ export function MerchantPage() {
                             }
                             onClick={() => void toggleReconcile(tx)}
                           >
-                            {tx.reconciled ? "Reconciled" : "Reconcile"}
+                            {tx.reconciled ? copy.merchant.reconciledBadge : copy.merchant.reconcileBtn}
                           </button>
                         )}
-                        {(r.status === "SUCCEEDED" || r.status === "FAILED" || r.status === "CANCELLED") && (
+                        {(r.status === "SUCCEEDED" ||
+                          r.status === "FAILED" ||
+                          r.status === "CANCELLED" ||
+                          r.status === "EXPIRED") && (
                           <Link className="chip" to={`/receipt/${r.id}`} style={{ textDecoration: "none" }}>
-                            Receipt
+                            {copy.customer.viewReceipt}
                           </Link>
                         )}
                       </td>

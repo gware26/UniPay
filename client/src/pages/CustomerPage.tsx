@@ -4,12 +4,14 @@ import { ArrowRight, History, Play, QrCode, RefreshCw } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, extractRequestId, when } from "../format";
+import { getCopy, localizeError } from "../i18n";
 import { PageSkeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
 import type { Provider, TransactionRecord } from "../types";
 
 export function CustomerPage() {
-  const { data, refresh } = useDemo();
+  const { data, refresh, locale } = useDemo();
+  const copy = getCopy(locale);
   const navigate = useNavigate();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [txs, setTxs] = useState<TransactionRecord[]>([]);
@@ -28,15 +30,20 @@ export function CustomerPage() {
       .customerTx(data.customer.id)
       .then(setTxs)
       .catch((err: unknown) => {
-        setTxError(err instanceof Error ? err.message : "Could not load transactions.");
+        const msg = err instanceof Error ? err.message : copy.errors.generic;
+        setTxError(localizeError(msg, locale));
       });
-  }, [data]);
+  }, [data, locale]);
 
   const openRequest = (e: FormEvent) => {
     e.preventDefault();
     const id = extractRequestId(manual);
     if (!id) {
-      setError("Enter a valid payment link or request ID (pr_…).");
+      setError(
+        locale === "am"
+          ? "ትክክለኛ የክፍያ ሊንክ ወይም መለያ (pr_…) ያስገቡ።"
+          : "Enter a valid payment link or request ID (pr_…).",
+      );
       return;
     }
     navigate(`/pay/${id}`);
@@ -45,9 +52,8 @@ export function CustomerPage() {
   if (!data) return <PageSkeleton rows={2} />;
 
   return (
-    <div className="page" style={{ maxWidth: 900 }}>
-      {/* Clean Interledger-style Wallet Header */}
-      <section className="card" style={{ background: "var(--color-navy)", color: "#FFFFFF", border: 0 }}>
+    <div className="page" style={{ maxWidth: 940 }}>
+      <section className="card hero-wallet-card">
         <div
           style={{
             display: "flex",
@@ -58,8 +64,15 @@ export function CustomerPage() {
           }}
         >
           <div>
-            <div style={{ fontSize: 12, color: "#93C5FD", fontWeight: 700, letterSpacing: "0.08em" }}>
-              SIMULATED WALLET BALANCE
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--color-primary)",
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+              }}
+            >
+              {copy.customer.simulatedBalance.toUpperCase()}
             </div>
             <div
               className="num"
@@ -68,98 +81,94 @@ export function CustomerPage() {
                 fontSize: "clamp(30px, 4vw, 40px)",
                 fontWeight: 800,
                 marginTop: 4,
+                color: "var(--color-foreground)",
               }}
             >
-              {etb(data.customer.simulatedBalanceEtb)}
+              {etb(data.customer.simulatedBalanceEtb, locale)}
             </div>
             <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <strong>{data.customer.name}</strong>
-              <span className="mono small" style={{ color: "#CBD5E1" }}>
-                {data.customer.paymentPointer}
-              </span>
+              <span className="mono small muted">{data.customer.paymentPointer}</span>
             </div>
+            <p className="small muted" style={{ margin: "6px 0 0" }}>
+              {copy.customer.demoAccountNotice}
+            </p>
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
-              className="chip"
+              className="chip hero-ghost-btn"
               onClick={() => void refresh()}
               aria-label="Refresh balance"
-              style={{ background: "rgba(255,255,255,0.1)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
             >
               <RefreshCw size={13} aria-hidden="true" />
             </button>
-            <Link
-              className="chip"
-              to="/login"
-              style={{ textDecoration: "none", background: "rgba(255,255,255,0.1)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
-            >
-              Account
+            <Link className="chip hero-ghost-btn" to="/profile">
+              {copy.nav.profile}
             </Link>
           </div>
         </div>
 
         <div className="actions" style={{ marginTop: 22 }}>
           <Link className="btn btn-primary" to="/customer/scan">
-            <QrCode size={16} aria-hidden="true" /> Scan QR / Pay
+            <QrCode size={16} aria-hidden="true" /> {copy.customer.scanQrPay}
           </Link>
           {data.sampleRequestId && (
-            <Link
-              className="btn"
-              to={`/pay/${data.sampleRequestId}`}
-              style={{ background: "rgba(255,255,255,0.12)", color: "#FFFFFF", borderColor: "rgba(255,255,255,0.2)" }}
-            >
-              <Play size={15} aria-hidden="true" /> Pay 150 ETB Sample
+            <Link className="btn hero-ghost-btn" to={`/pay/${data.sampleRequestId}`}>
+              <Play size={15} aria-hidden="true" /> {copy.customer.openDemoRequest}
             </Link>
           )}
         </div>
       </section>
 
       <div className="grid grid-2" style={{ marginTop: 18 }}>
-        {/* Direct Link Entry */}
         <form className="card" onSubmit={openRequest} noValidate>
-          <h3 style={{ marginBottom: 10 }}>Pay with Link or Reference</h3>
+          <h3 style={{ marginBottom: 10 }}>{copy.scan.manualLabel}</h3>
           <div style={{ display: "flex", gap: 8 }}>
             <input
               id="manual"
-              aria-label="Payment link or request ID"
+              aria-label={copy.scan.manualLabel}
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="Paste link or pr_…"
+              placeholder={copy.scan.manualPlaceholder}
               style={{
                 flex: 1,
                 minHeight: 44,
                 border: "1px solid var(--color-border-strong)",
                 borderRadius: "var(--radius-md)",
-                padding: "8px 12px",
+                padding: "9px 12px",
+                background: "var(--color-surface-muted)",
+                color: "var(--color-foreground)",
+                fontSize: 14,
               }}
             />
-            <button className="btn btn-navy" type="submit">
-              Pay <ArrowRight size={15} aria-hidden="true" />
+            <button className="btn btn-primary" type="submit" style={{ flexShrink: 0 }}>
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
           {error && (
-            <p className="error" role="alert" style={{ marginTop: 8, marginBottom: 0 }}>
+            <p className="error" role="alert" style={{ marginTop: 8 }}>
               {error}
             </p>
           )}
         </form>
 
-        {/* Payment Providers */}
         <section className="card">
-          <h3 style={{ marginBottom: 10 }}>Available Providers (Simulated)</h3>
+          <h3 style={{ marginBottom: 4 }}>{copy.customer.providersTitle}</h3>
+          <p className="small muted" style={{ margin: "0 0 12px" }}>
+            {copy.customer.providersSub}
+          </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {providers.map((p) => (
               <span key={p.id} className="badge muted" style={{ padding: "6px 12px", fontSize: 13 }}>
-                {p.shortName}
+                {p.shortName} ({locale === "am" ? "ማስመሰያ" : "Simulated"})
               </span>
             ))}
           </div>
         </section>
       </div>
 
-      {/* Recent Transactions */}
       <section className="card" style={{ marginTop: 18 }}>
         <div
           style={{
@@ -170,29 +179,29 @@ export function CustomerPage() {
             marginBottom: 12,
           }}
         >
-          <h3 style={{ margin: 0 }}>Recent Transactions</h3>
+          <h3 style={{ margin: 0 }}>{copy.customer.recentTxTitle}</h3>
           <Link className="chip" to="/customer/history" style={{ textDecoration: "none" }}>
-            <History size={14} aria-hidden="true" /> View All
+            <History size={14} aria-hidden="true" /> {copy.customer.viewAll}
           </Link>
         </div>
         {txError ? (
-          <div className="alert-box alert-error" role="alert">
+          <div className="notice bad" role="alert">
             {txError}
           </div>
         ) : txs.length === 0 ? (
           <p className="muted small" style={{ margin: 0 }}>
-            No payments yet. Tap <strong>Pay 150 ETB Sample</strong> above to test a payment.
+            {copy.customer.emptyTx}
           </p>
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Merchant</th>
-                  <th>Provider</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th>When</th>
+                  <th>{copy.customer.merchantCol}</th>
+                  <th>{copy.customer.providerCol}</th>
+                  <th>{copy.customer.amountCol}</th>
+                  <th>{copy.customer.statusCol}</th>
+                  <th>{copy.receipt.createdAt}</th>
                   <th />
                 </tr>
               </thead>
@@ -204,13 +213,13 @@ export function CustomerPage() {
                       <div className="small muted">{t.description}</div>
                     </td>
                     <td className="small">{t.sourceProviderName}</td>
-                    <td className="num">{etb(t.debitAmountEtb)}</td>
+                    <td className="num">{etb(t.debitAmountEtb, locale)}</td>
                     <td>
                       <StatusBadge status={t.status} />
                     </td>
-                    <td className="small muted">{when(t.createdAt)}</td>
+                    <td className="small muted">{when(t.createdAt, locale)}</td>
                     <td>
-                      <Link to={`/receipt/${t.paymentRequestId}`}>Receipt</Link>
+                      <Link to={`/receipt/${t.paymentRequestId}`}>{copy.customer.viewReceipt}</Link>
                     </td>
                   </tr>
                 ))}

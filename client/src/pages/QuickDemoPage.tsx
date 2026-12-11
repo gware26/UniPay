@@ -1,119 +1,127 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, RotateCcw, Sliders, Store, Wallet } from "lucide-react";
-import { PageSkeleton } from "../components/Skeleton";
+import { ArrowRight, CheckCircle2, ShieldAlert, Store, Wallet } from "lucide-react";
 import { useDemo } from "../DemoContext";
+import { getCopy, localizeError } from "../i18n";
 
 export function QuickDemoPage() {
-  const { data, loading, error, loginDemo, reset } = useDemo();
+  const { loginDemo, reset, locale } = useDemo();
+  const copy = getCopy(locale);
   const navigate = useNavigate();
-  const [busy, setBusy] = useState<"customer" | "merchant" | "reset" | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  if (loading) return <PageSkeleton rows={2} />;
-  if (error || !data) {
-    return (
-      <div className="page card">
-        <p className="error" role="alert">
-          {error ?? "Unavailable"}
-        </p>
-      </div>
-    );
-  }
-
-  const enter = async (role: "customer" | "merchant") => {
+  const launchRole = async (role: "customer" | "merchant") => {
     setBusy(role);
-    setActionError(null);
+    setError(null);
     try {
       await loginDemo(role);
       navigate(role === "merchant" ? "/merchant" : "/customer");
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not sign in to demo account.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleReset = async () => {
-    setBusy("reset");
-    setActionError(null);
-    try {
-      await reset();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not reset demo data.");
+      const msg = err instanceof Error ? err.message : copy.errors.generic;
+      setError(localizeError(msg, locale));
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <div className="page" style={{ maxWidth: 820 }}>
-      <div className="kicker">Evaluator Access</div>
-      <h1>Explore UniPay Demo</h1>
-      <p className="lede">Launch either seeded role immediately or reset sandbox balances between runs.</p>
+    <div className="page" style={{ maxWidth: 880 }}>
+      <div className="page-head">
+        <div>
+          <span className="kicker">{copy.auth.demoHeading}</span>
+          <h1>{copy.auth.demoHeading}</h1>
+          <p className="muted" style={{ margin: "4px 0 0" }}>
+            {copy.brand.subtitle}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          onClick={async () => {
+            setBusy("reset");
+            try {
+              await reset();
+            } finally {
+              setBusy(null);
+            }
+          }}
+        >
+          {busy === "reset" ? "..." : copy.simulator.resetBtn}
+        </button>
+      </div>
 
-      {actionError && (
-        <div className="alert-box alert-error" role="alert" style={{ marginTop: 14 }}>
-          {actionError}
+      {error && (
+        <div className="notice bad" role="alert" style={{ marginBottom: 16 }}>
+          {error}
         </div>
       )}
 
-      <div className="grid grid-2" style={{ marginTop: 22 }}>
-        <article className="card">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <Wallet size={20} color="#2563EB" aria-hidden="true" />
-            <h3 style={{ margin: 0 }}>Customer Demo</h3>
+      <div className="grid grid-2">
+        <section className="card">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <Wallet size={20} color="#F59E0B" aria-hidden="true" />
+            <h2 style={{ margin: 0 }}>{copy.auth.demoCustomerTitle}</h2>
           </div>
-          <div className="mono small muted">customer@unipay.demo · Demo@123</div>
-          <p className="small muted" style={{ marginTop: 8 }}>
-            Access the customer payment experience.
-          </p>
-          <div className="actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy !== null}
-              onClick={() => void enter("customer")}
-            >
-              {busy === "customer" ? "Signing in…" : "Continue as Customer"}{" "}
-              <ArrowRight size={15} aria-hidden="true" />
-            </button>
+          <p className="muted">{copy.auth.demoCustomerDesc}</p>
+          <div className="mono small" style={{ marginBottom: 14 }}>
+            customer@unipay.demo · Demo@123
           </div>
-        </article>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy !== null}
+            onClick={() => void launchRole("customer")}
+          >
+            {busy === "customer" ? copy.auth.signingIn : copy.auth.continueCustomer}
+            <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        </section>
 
-        <article className="card">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <Store size={20} color="#101B35" aria-hidden="true" />
-            <h3 style={{ margin: 0 }}>Merchant Demo</h3>
+        <section className="card">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <Store size={20} color="#10B981" aria-hidden="true" />
+            <h2 style={{ margin: 0 }}>{copy.auth.demoMerchantTitle}</h2>
           </div>
-          <div className="mono small muted">merchant@unipay.demo · Demo@123</div>
-          <p className="small muted" style={{ marginTop: 8 }}>
-            Access the merchant payment dashboard.
-          </p>
-          <div className="actions">
-            <button
-              type="button"
-              className="btn btn-navy"
-              disabled={busy !== null}
-              onClick={() => void enter("merchant")}
-            >
-              {busy === "merchant" ? "Signing in…" : "Continue as Merchant"}{" "}
-              <ArrowRight size={15} aria-hidden="true" />
-            </button>
+          <p className="muted">{copy.auth.demoMerchantDesc}</p>
+          <div className="mono small" style={{ marginBottom: 14 }}>
+            merchant@unipay.demo · Demo@123
           </div>
-        </article>
+          <button
+            type="button"
+            className="btn btn-navy"
+            disabled={busy !== null}
+            onClick={() => void launchRole("merchant")}
+          >
+            {busy === "merchant" ? copy.auth.signingIn : copy.auth.continueMerchant}
+            <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        </section>
       </div>
 
-      <div className="card-subtle" style={{ marginTop: 18, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-        <span className="small muted">Need to restart the 150 ETB test or simulate declined payments?</span>
-        <div style={{ display: "flex", gap: 8 }}>
-          <Link className="btn" to="/simulator">
-            <Sliders size={15} aria-hidden="true" /> Sandbox Controls
-          </Link>
-          <button type="button" className="btn" disabled={busy !== null} onClick={() => void handleReset()}>
-            <RotateCcw size={15} aria-hidden="true" /> Reset All Data
-          </button>
+      <section className="card" style={{ marginTop: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+          <CheckCircle2 size={18} color="#10B981" aria-hidden="true" />
+          <h3 style={{ margin: 0 }}>{copy.landing.howItWorksTitle}</h3>
         </div>
+        <p className="small muted" style={{ margin: 0 }}>
+          {copy.landing.step1Title}: {copy.landing.step1Desc} · {copy.landing.step2Title}:{" "}
+          {copy.landing.step2Desc} · {copy.landing.step3Title}: {copy.landing.step3Desc}
+        </p>
+        <div className="actions">
+          <Link className="btn btn-primary" to="/pay/req-ju-lunch-150">
+            {copy.customer.openDemoRequest}
+          </Link>
+          <Link className="btn" to="/login">
+            {copy.auth.signInBtn}
+          </Link>
+        </div>
+      </section>
+
+      <div className="notice" style={{ marginTop: 16 }}>
+        <ShieldAlert size={16} color="#F59E0B" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+        <span className="small muted">{copy.banner.notice}</span>
       </div>
     </div>
   );

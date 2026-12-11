@@ -186,6 +186,8 @@ export interface UserAccount {
   role: UserRole;
   profileId: string;
   passwordHash: string;
+  passwordResetTokenHash?: string;
+  passwordResetExpiresAt?: string;
   verificationStatus?: MerchantVerificationStatus;
   isDemo: boolean;
   createdAt: string;

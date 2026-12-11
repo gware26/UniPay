@@ -1,4 +1,4 @@
-const base = "http://localhost:4000";
+const base = process.env.API_BASE || "http://localhost:4000";
 
 async function call(path, init = {}, token = null) {
   const headers = { "Content-Type": "application/json", ...(init.headers || {}) };
@@ -301,10 +301,89 @@ async function main() {
   const receipt = await call(`/api/receipts/${req1.id}`, {}, customerAuth.token);
   if (receipt.id !== req1.id) throw new Error("receipt endpoint failed");
 
+  // Scenario 6: +251 Phone Validation, Profile Settings Update & Sandbox Password Recovery
+  await expectStatus("/api/account/profile", { method: "PATCH", body: JSON.stringify({ fullName: "NoAuth" }) }, undefined, 401, "unauthenticated profile update");
+  await expectStatus(
+    "/api/auth/register",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        fullName: "Bad Phone",
+        email: "badphone@campus.et",
+        phone: "12345",
+        password: "Password123",
+        accountType: "customer",
+      }),
+    },
+    undefined,
+    400,
+    "invalid Ethiopian phone number",
+  );
+
+  const phoneReg = await call("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({
+      fullName: "Dawit Tesfaye",
+      email: "dawit@campus.et",
+      phone: "0922334455",
+      password: "Password123",
+      accountType: "customer",
+    }),
+  });
+  if (phoneReg.user.phone !== "+251922334455") {
+    throw new Error(`expected normalized +251922334455, got ${phoneReg.user.phone}`);
+  }
+
+  const profUpdated = await call(
+    "/api/account/profile",
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        fullName: "Dawit Tesfaye Bekele",
+        phone: "+251 911 887 766",
+        location: "Addis Ababa Campus",
+        providerId: "prv_wallet_b",
+      }),
+    },
+    phoneReg.token,
+  );
+  if (profUpdated.user.phone !== "+251911887766" || profUpdated.account.defaultProviderId !== "prv_wallet_b") {
+    throw new Error("profile update did not persist phone or provider");
+  }
+
+  // Demo account password cannot be reset via recovery endpoint
+  await expectStatus(
+    "/api/auth/forgot-password",
+    { method: "POST", body: JSON.stringify({ email: "customer@unipay.demo" }) },
+    undefined,
+    403,
+    "protect seeded demo account password",
+  );
+
+  // Non-demo registered user can recover and reset password cleanly
+  const recovery = await call("/api/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email: "dawit@campus.et" }),
+  });
+  if (!recovery.sandboxResetToken) throw new Error("expected sandboxResetToken");
+  await call("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({
+      email: "dawit@campus.et",
+      token: recovery.sandboxResetToken,
+      newPassword: "NewPassword456",
+    }),
+  });
+  const relogin = await call("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "dawit@campus.et", password: "NewPassword456" }),
+  });
+  if (!relogin.token) throw new Error("expected login after password reset");
+
   await call("/api/auth/logout", { method: "POST" }, merchantAuth.token);
   await call("/api/demo/reset", { method: "POST" });
   console.log(
-    "ALL API, RBAC, IDOR, BALANCE, EXPIRY/FAIL/CANCEL & DATE-FILTER CHECKS PASSED!",
+    "ALL API, RBAC, IDOR, +251 PHONE, PROFILE, RECOVERY, EXPIRY/FAIL/CANCEL & DATE-FILTER CHECKS PASSED!",
   );
 }
 

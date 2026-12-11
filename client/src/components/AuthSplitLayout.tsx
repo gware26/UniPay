@@ -1,8 +1,13 @@
 import type { ReactNode } from "react";
 import { Lock, ShieldCheck } from "lucide-react";
+import { useDemo } from "../DemoContext";
+import { getCopy } from "../i18n";
 import { EthiopianGeometricAccent, UniPayMark } from "./BrandMotif";
 
 export function AuthSplitLayout({ children }: { children: ReactNode }) {
+  const { locale } = useDemo();
+  const copy = getCopy(locale);
+
   return (
     <div className="auth-viewport">
       <aside className="auth-brand-pane" aria-label="UniPay platform summary">
@@ -15,42 +20,48 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
                 fontFamily: "var(--font-display)",
                 fontSize: 20,
                 fontWeight: 800,
-                color: "#FFFFFF",
+                color: "var(--color-foreground)",
               }}
             >
-              UniPay Ethiopia
+              {copy.brand.name} {copy.brand.country}
             </span>
           </div>
 
           <h2
             style={{
-              color: "#FFFFFF",
+              color: "var(--color-foreground)",
               fontSize: "clamp(26px, 2.8vw, 34px)",
               lineHeight: 1.18,
               marginBottom: 12,
             }}
           >
-            Different Providers. One Payment Experience.
+            {copy.brand.tagline}
           </h2>
-          <p style={{ color: "#CBD5E1", fontSize: 15.5, margin: 0 }}>
-            Pay and receive payments through one connected platform.
+          <p style={{ color: "var(--color-muted-foreground)", fontSize: 15.5, margin: 0 }}>
+            {copy.brand.subtitle}
           </p>
 
           <div
+            className="hero-preview-dark"
             style={{
               marginTop: 32,
-              background: "rgba(255, 255, 255, 0.06)",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-              borderRadius: 16,
-              padding: 18,
+              marginBottom: 0,
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#93C5FD" }}>
-              <span>SAMPLE CAMPUS PAYMENT</span>
-              <span>SUCCEEDED</span>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: 12,
+                color: "var(--color-primary)",
+                fontWeight: 700,
+              }}
+            >
+              <span>{copy.landing.samplePreviewTag}</span>
+              <span style={{ color: "var(--color-ok-text)" }}>{copy.landing.sampleSuccess}</span>
             </div>
-            <div style={{ marginTop: 8, fontSize: 15, fontWeight: 700, color: "#FFFFFF" }}>
-              Jimma University Cafeteria
+            <div style={{ marginTop: 8, fontSize: 15, fontWeight: 700, color: "var(--color-foreground)" }}>
+              {copy.landing.sampleMerchant}
             </div>
             <div
               className="num"
@@ -58,14 +69,14 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
                 fontFamily: "var(--font-display)",
                 fontSize: 26,
                 fontWeight: 800,
-                color: "#FFFFFF",
+                color: "var(--color-foreground)",
                 marginTop: 4,
               }}
             >
-              150.00 ETB
+              {copy.landing.sampleAmount}
             </div>
-            <div className="small" style={{ color: "#94A3B8", marginTop: 6 }}>
-              Bank A (Simulated) → Wallet B (Simulated)
+            <div className="small" style={{ color: "var(--color-muted-foreground)", marginTop: 6 }}>
+              {copy.landing.sampleRoute}
             </div>
           </div>
 
@@ -76,14 +87,14 @@ export function AuthSplitLayout({ children }: { children: ReactNode }) {
               flexWrap: "wrap",
               marginTop: 28,
               fontSize: 12.5,
-              color: "#94A3B8",
+              color: "var(--color-muted-foreground)",
             }}
           >
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <Lock size={13} color="#60A5FA" aria-hidden="true" /> Role-protected dashboards
+              <Lock size={13} color="#F59E0B" aria-hidden="true" /> {copy.auth.splitFeature1}
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <ShieldCheck size={13} color="#60A5FA" aria-hidden="true" /> Sandbox simulation mode
+              <ShieldCheck size={13} color="#10B981" aria-hidden="true" /> {copy.auth.splitFeature2}
             </span>
           </div>
         </div>

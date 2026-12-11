@@ -8,6 +8,31 @@ const TOKEN_SECRET =
   process.env.AUTH_SESSION_SECRET ||
   crypto.createHash("sha256").update("unipay-ethiopia-sandbox-session-key-v1").digest("hex");
 
+function sha256Hex(value: string): string {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+/**
+ * Validates and normalizes Ethiopian mobile phone numbers to E.164 (`+2519XXXXXXXX` or `+2517XXXXXXXX`).
+ */
+export function normalizeEthiopianPhone(raw?: string): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  const compact = raw.replace(/[\s\-().]/g, "");
+  let national = "";
+  if (/^\+251[79]\d{8}$/.test(compact)) {
+    national = compact.slice(4);
+  } else if (/^251[79]\d{8}$/.test(compact)) {
+    national = compact.slice(3);
+  } else if (/^0[79]\d{8}$/.test(compact)) {
+    national = compact.slice(1);
+  } else if (/^[79]\d{8}$/.test(compact)) {
+    national = compact;
+  } else {
+    throw new HttpError(400, "Enter a valid Ethiopian mobile number (+251 9XXXXXXXX or 09XXXXXXXX).");
+  }
+  return `+251${national}`;
+}
+
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -170,6 +195,7 @@ export class AuthService {
     }
 
     const now = new Date().toISOString();
+    const normalizedPhone = normalizeEthiopianPhone(input.phone);
 
     if (input.accountType === "customer") {
       const profile = this.payments.createCustomer({
@@ -181,7 +207,7 @@ export class AuthService {
         id: id("usr"),
         fullName: input.fullName.trim(),
         email,
-        phone: input.phone?.trim() || undefined,
+        phone: normalizedPhone,
         role: "customer",
         profileId: profile.id,
         passwordHash: hashPassword(input.password),
@@ -214,7 +240,7 @@ export class AuthService {
       id: id("usr"),
       fullName: input.fullName.trim(),
       email,
-      phone: input.phone?.trim() || undefined,
+      phone: normalizedPhone,
       role: "merchant",
       profileId: merchantProfile.id,
       passwordHash: hashPassword(input.password),
@@ -230,6 +256,144 @@ export class AuthService {
     );
     this.store.persist();
     return this.issueAuthResponse(user, true);
+  }
+
+  /**
+   * Sandbox-safe password recovery: issues a short-lived one-time recovery token for registered
+   * non-demo accounts without requiring live SMS/email gateways. Seeded demo accounts stay locked at Demo@123.
+   */
+  requestPasswordRecovery(emailRaw: string) {
+    const email = emailRaw.trim().toLowerCase();
+    const user = this.store.data.users.find((u) => u.email.toLowerCase() === email);
+    if (!user) {
+      throw new HttpError(404, "Account not found for that email address.");
+    }
+    if (user.isDemo) {
+      throw new HttpError(
+        403,
+        "Cannot modify seeded demo account password (use Demo@123 to sign in).",
+      );
+    }
+    const sandboxResetToken = crypto.randomBytes(4).toString("hex").toUpperCase();
+    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+    user.passwordResetTokenHash = sha256Hex(sandboxResetToken);
+    user.passwordResetExpiresAt = expiresAt;
+    this.payments.notifications.emit(
+      "auth.session",
+      user.profileId,
+      `Sandbox password recovery token issued for ${user.email}.`,
+    );
+    this.store.persist();
+    return {
+      ok: true,
+      email: user.email,
+      sandboxResetToken,
+      expiresAt,
+      simulated: true,
+    };
+  }
+
+  confirmPasswordReset(input: { email: string; token: string; newPassword: string }) {
+    const email = input.email.trim().toLowerCase();
+    const user = this.store.data.users.find((u) => u.email.toLowerCase() === email);
+    if (!user) {
+      throw new HttpError(404, "Account not found for that email address.");
+    }
+    if (user.isDemo) {
+      throw new HttpError(403, "Cannot modify seeded demo account password.");
+    }
+    if (input.newPassword.length < 6) {
+      throw new HttpError(400, "Password must be at least 6 characters.");
+    }
+    if (
+      !user.passwordResetTokenHash ||
+      !user.passwordResetExpiresAt ||
+      Date.parse(user.passwordResetExpiresAt) <= Date.now() ||
+      sha256Hex(input.token.trim().toUpperCase()) !== user.passwordResetTokenHash
+    ) {
+      throw new HttpError(400, "Invalid or expired recovery token.");
+    }
+    user.passwordHash = hashPassword(input.newPassword);
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetExpiresAt = undefined;
+    this.payments.notifications.emit(
+      "auth.session",
+      user.profileId,
+      `Password reset completed for ${user.email}.`,
+    );
+    this.store.persist();
+    return { ok: true, email: user.email };
+  }
+
+  updateProfile(
+    userId: string,
+    input: {
+      fullName?: string;
+      phone?: string;
+      location?: string;
+      businessName?: string;
+      businessCategory?: string;
+      providerId?: string;
+    },
+  ) {
+    const user = this.store.data.users.find((u) => u.id === userId);
+    if (!user) throw new HttpError(404, "Account not found");
+
+    if (input.fullName !== undefined) {
+      const cleaned = input.fullName.trim();
+      if (cleaned.length < 2) throw new HttpError(400, "Full name must be at least 2 characters.");
+      user.fullName = cleaned;
+    }
+
+    if (input.phone !== undefined) {
+      user.phone = normalizeEthiopianPhone(input.phone);
+    }
+
+    if (input.providerId !== undefined) {
+      const exists = this.store.data.providers.some((p) => p.id === input.providerId);
+      if (!exists) throw new HttpError(400, "Selected provider does not exist.");
+    }
+
+    if (user.role === "customer") {
+      const customer = this.payments.customer(user.profileId);
+      if (input.fullName !== undefined) customer.name = user.fullName;
+      if (input.location !== undefined && input.location.trim()) {
+        customer.campus = input.location.trim();
+      }
+      if (input.providerId !== undefined) customer.defaultProviderId = input.providerId;
+    } else {
+      const merchant = this.payments.merchant(user.profileId);
+      if (input.businessName !== undefined && input.businessName.trim()) {
+        if (input.businessName.trim().length < 2) {
+          throw new HttpError(400, "Business name must be at least 2 characters.");
+        }
+        merchant.name = input.businessName.trim();
+      }
+      if (input.businessCategory !== undefined && input.businessCategory.trim()) {
+        merchant.category = input.businessCategory.trim();
+      }
+      if (input.location !== undefined && input.location.trim()) {
+        merchant.location = input.location.trim();
+      }
+      if (input.providerId !== undefined) {
+        merchant.destinationProviderId = input.providerId;
+      }
+    }
+
+    this.payments.notifications.emit(
+      "auth.session",
+      user.profileId,
+      `Profile updated for ${user.fullName}.`,
+    );
+    this.store.persist();
+    return {
+      ok: true,
+      user: toPublicUser(user),
+      account:
+        user.role === "customer"
+          ? this.payments.customer(user.profileId)
+          : this.payments.merchant(user.profileId),
+    };
   }
 
   fromToken(token?: string): PublicUserAccount | null {

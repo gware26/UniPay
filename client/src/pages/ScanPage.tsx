@@ -2,9 +2,13 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import { ArrowRight, QrCode } from "lucide-react";
+import { useDemo } from "../DemoContext";
 import { extractRequestId } from "../format";
+import { getCopy } from "../i18n";
 
 export function ScanPage() {
+  const { locale, data } = useDemo();
+  const copy = getCopy(locale);
   const navigate = useNavigate();
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -14,7 +18,11 @@ export function ScanPage() {
   const go = (text: string) => {
     const id = extractRequestId(text);
     if (!id) {
-      setError("That QR did not contain a UniPay payment request.");
+      setError(
+        locale === "am"
+          ? "ይህ QR ኮድ የዩኒፔይ የክፍያ ጥያቄ አልያዘም።"
+          : "That QR did not contain a UniPay payment request.",
+      );
       return;
     }
     navigate(`/pay/${id}`);
@@ -37,7 +45,7 @@ export function ScanPage() {
       )
       .catch(() => {
         if (!cancelled) {
-          setError("Camera not available. Upload a QR image or enter the payment link below.");
+          setError(copy.scan.cameraUnsupported);
         }
       });
 
@@ -57,7 +65,11 @@ export function ScanPage() {
       const text = await scanner.scanFile(file, true);
       go(text);
     } catch {
-      setError("Could not read a QR code from that image.");
+      setError(
+        locale === "am"
+          ? "ከዚህ ምስል QR ኮድ ማንበብ አልተቻለም።"
+          : "Could not read a QR code from that image.",
+      );
     }
   };
 
@@ -66,7 +78,11 @@ export function ScanPage() {
     setManualError(null);
     const id = extractRequestId(manual);
     if (!id) {
-      setManualError("Enter a valid UniPay payment link or request id (pr_…).");
+      setManualError(
+        locale === "am"
+          ? "ትክክለኛ የክፍያ ሊንክ ወይም መለያ (pr_…) ያስገቡ።"
+          : "Enter a valid UniPay payment link or request ID (pr_…).",
+      );
       return;
     }
     navigate(`/pay/${id}`);
@@ -74,18 +90,19 @@ export function ScanPage() {
 
   return (
     <div className="page">
-      <div className="kicker">QR &amp; Payment Link Scanner</div>
-      <h1>Scan Payment QR</h1>
-      <p className="muted">
-        QR codes identify a UniPay payment request — they are not a payment network and contain no
-        credentials or banking secrets.
-      </p>
+      <div className="kicker">{copy.nav.scan}</div>
+      <h1>{copy.scan.title}</h1>
+      <p className="muted">{copy.scan.subtitle}</p>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
         <div className="card">
           <h3>
-            <QrCode size={18} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6, color: "#2563EB" }} />
-            Camera or QR Image
+            <QrCode
+              size={18}
+              aria-hidden="true"
+              style={{ verticalAlign: "-3px", marginRight: 6, color: "#F59E0B" }}
+            />
+            {copy.scan.startCamera}
           </h3>
           <div id="qr-reader" style={{ marginTop: 12 }} />
           {error && (
@@ -94,7 +111,7 @@ export function ScanPage() {
             </p>
           )}
           <div className="field" style={{ marginTop: 16 }}>
-            <label htmlFor="qrfile">Upload QR image</label>
+            <label htmlFor="qrfile">{copy.scan.uploadQr}</label>
             <input
               id="qrfile"
               type="file"
@@ -105,18 +122,20 @@ export function ScanPage() {
         </div>
 
         <form className="card" onSubmit={onManual} noValidate>
-          <h3>Enter payment link or reference</h3>
+          <h3>{copy.scan.manualLabel}</h3>
           <p className="small muted">
-            Paste the payment URL copied from the merchant workspace or enter a request ID such as{" "}
-            <code className="small">pr_sample_lunch150</code>.
+            {locale === "am"
+              ? "ከነጋዴው የተገኘውን ሊንክ ወይም የጥያቄ መለያ (ለምሳሌ pr_sample_lunch150) ያስገቡ።"
+              : "Paste the payment URL from the merchant or enter a request ID such as "}
+            {locale === "en" && <code className="small">pr_sample_lunch150</code>}
           </p>
           <div className="field" style={{ marginTop: 14 }}>
-            <label htmlFor="scan-manual">Payment link or request ID</label>
+            <label htmlFor="scan-manual">{copy.scan.manualLabel}</label>
             <input
               id="scan-manual"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="https://unipay-ethiopia.vercel.app/pay/pr_… or pr_…"
+              placeholder={copy.scan.manualPlaceholder}
             />
           </div>
           {manualError && (
@@ -126,10 +145,15 @@ export function ScanPage() {
           )}
           <div className="actions">
             <button className="btn btn-primary" type="submit">
-              Resolve payment request <ArrowRight size={15} aria-hidden="true" />
+              {copy.scan.resolveBtn} <ArrowRight size={15} aria-hidden="true" />
             </button>
+            {data?.sampleRequestId && (
+              <Link className="btn" to={`/pay/${data.sampleRequestId}`}>
+                {copy.customer.openDemoRequest}
+              </Link>
+            )}
             <Link className="btn" to="/customer">
-              Back to customer
+              {copy.pay.backDashboard}
             </Link>
           </div>
         </form>

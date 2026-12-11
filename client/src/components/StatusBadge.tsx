@@ -1,21 +1,8 @@
-import { Ban, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { useDemo } from "../DemoContext";
 import { statusLabel, statusTone } from "../format";
+import type { PaymentState } from "../types";
 
-export function StatusBadge({ status }: { status: string }) {
-  const tone = statusTone(status);
-  const Icon =
-    tone === "ok"
-      ? CheckCircle2
-      : tone === "bad"
-        ? XCircle
-        : tone === "warn"
-          ? Clock
-          : Ban;
-
-  return (
-    <span className={`badge ${tone}`}>
-      <Icon size={13} aria-hidden="true" />
-      <span>{statusLabel(status as never)}</span>
-    </span>
-  );
+export function StatusBadge({ status }: { status: PaymentState }) {
+  const { locale } = useDemo();
+  return <span className={`badge ${statusTone(status)}`}>{statusLabel(status, locale)}</span>;
 }

@@ -4,25 +4,24 @@ import { ArrowRight, CheckCircle2, HandHelping, ShieldAlert, ShieldCheck, Volume
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, extractRequestId } from "../format";
-import { LOCALES, type Locale } from "../i18n";
+import { getCopy, localizeError } from "../i18n";
 import { StatusBadge } from "../components/StatusBadge";
 import type { PaymentRequest } from "../types";
 
 export function AssistedAccessPage() {
   const { data, locale, setLocale } = useDemo();
+  const copy = getCopy(locale);
   const navigate = useNavigate();
-  const [lookupInput, setLookupInput] = useState("pr_sample_lunch150");
+  const [lookupInput, setLookupInput] = useState("req-ju-lunch-150");
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [customerConfirmed, setCustomerConfirmed] = useState(false);
   const [loadingReq, setLoadingReq] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const shield = LOCALES[locale];
-
   const loadRequest = async (rawId: string) => {
     const id = extractRequestId(rawId);
     if (!id) {
-      setError("Enter a valid UniPay payment link or request ID (pr_…).");
+      setError(locale === "am" ? "ትክክለኛ መለያ ያስገቡ።" : "Enter a valid UniPay payment link or request ID.");
       return;
     }
     setError(null);
@@ -33,7 +32,8 @@ export function AssistedAccessPage() {
       setRequest(req);
     } catch (err) {
       setRequest(null);
-      setError(err instanceof Error ? err.message : "Could not find that payment request.");
+      const msg = err instanceof Error ? err.message : copy.pay.notFoundTitle;
+      setError(localizeError(msg, locale));
     } finally {
       setLoadingReq(false);
     }
@@ -54,138 +54,130 @@ export function AssistedAccessPage() {
 
   const feeEtb = data?.demoConfig.feeEtb ?? 2;
 
+  const speakSummary = () => {
+    if (!request || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(
+      locale === "am"
+        ? `ለ ${request.merchant.name} ${request.amountEtb} ብር ክፍያ።`
+        : `Pay ${request.amountEtb} ETB to ${request.merchant.name} for ${request.description}.`,
+    );
+    window.speechSynthesis.speak(utterance);
+  };
+
   return (
     <div className="page">
-      <div className="kicker">Inclusive Access Prototype</div>
-      <h1>Assisted-Access &amp; Safe-Pay Verification</h1>
-      <p className="lede">
-        Demonstrates how a verified campus shop or pharmacy helper can assist a customer with
-        request lookup while keeping payment authorization strictly under the customer&apos;s
-        control.
-      </p>
+      <div className="kicker">{copy.nav.assisted}</div>
+      <h1>{copy.assisted.title}</h1>
+      <p className="lede">{copy.assisted.subtitle}</p>
 
-      <div className="alert-box alert-shield" style={{ marginTop: 18 }}>
-        <ShieldAlert size={18} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-        <div>
-          <strong>Prototype scope notice:</strong> Live agent floats, offline settlement, and USSD
-          provider fallbacks are not active in this prototype and require formal provider approval.
-        </div>
+      <div className="notice" style={{ marginTop: 18 }}>
+        <ShieldAlert size={18} color="#F59E0B" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+        <span className="small">{copy.assisted.notice}</span>
       </div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
         <section className="card">
           <h3>
-            <HandHelping size={18} color="#2563EB" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            1. Helper lookup &amp; language readiness
+            <HandHelping size={18} color="#F59E0B" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            {copy.assisted.ussdTitle}
           </h3>
-          <p className="small muted">
-            Trusted campus point example: <strong>Campus Gate Pharmacy (Assisted Point)</strong>
-          </p>
 
-          <form onSubmit={onLookup} noValidate>
+          <div className="actions" style={{ marginTop: 10 }}>
+            <button
+              type="button"
+              className={`chip ${locale === "en" ? "btn-primary" : ""}`}
+              onClick={() => setLocale("en")}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              className={`chip ${locale === "am" ? "btn-primary" : ""}`}
+              onClick={() => setLocale("am")}
+            >
+              አማርኛ
+            </button>
+          </div>
+
+          <form onSubmit={onLookup} style={{ marginTop: 14 }}>
             <div className="field">
-              <label htmlFor="assisted-req">Customer&apos;s payment link or request ID</label>
+              <label htmlFor="assisted-id">{copy.scan.manualLabel}</label>
               <input
-                id="assisted-req"
+                id="assisted-id"
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="pr_sample_lunch150 or payment URL"
               />
             </div>
-
-            <div className="field">
-              <label htmlFor="assisted-lang">Preferred language slot</label>
-              <select
-                id="assisted-lang"
-                value={locale}
-                onChange={(e) => setLocale(e.target.value as Locale)}
-              >
-                {(Object.keys(LOCALES) as Locale[]).map((code) => (
-                  <option key={code} value={code}>
-                    {LOCALES[code].localeName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             {error && (
               <p className="error" role="alert">
                 {error}
               </p>
             )}
-
-            <button className="btn btn-navy" type="submit" disabled={loadingReq}>
-              {loadingReq ? "Looking up…" : "Load payment request"}
+            <button className="btn btn-primary" type="submit" disabled={loadingReq} style={{ marginTop: 10 }}>
+              {copy.scan.resolveBtn}
             </button>
           </form>
 
           <div className="card-subtle" style={{ marginTop: 18 }}>
-            <strong className="small" style={{ color: "var(--color-navy)" }}>
-              Safeguard rules
+            <strong className="small" style={{ color: "var(--color-primary)" }}>
+              {locale === "am" ? "የደህንነት መመሪያዎች" : "Safeguard Rules"}
             </strong>
             <ul className="small muted" style={{ paddingLeft: 18, margin: "8px 0 0" }}>
-              <li>Helper connectivity bridges request lookup only; it never settles offline.</li>
-              <li>Zero PIN sharing: never ask for, view, or enter the customer&apos;s PIN/OTP.</li>
-              <li>If recipient name or amount mismatches, stop and cancel immediately.</li>
+              <li>
+                {locale === "am"
+                  ? "የደንበኛውን የባንክ ፒን ወይም OTP በፍጹም አይጠይቁ።"
+                  : "Zero PIN sharing: never ask for, view, or enter the customer's PIN/OTP."}
+              </li>
+              <li>
+                {locale === "am"
+                  ? "የነጋዴው ስም ወይም መጠን ካልተዛመደ ወዲያውኑ ያቁሙ።"
+                  : "If recipient name or amount mismatches, stop and cancel immediately."}
+              </li>
             </ul>
           </div>
         </section>
 
         <section className="card">
           <h3>
-            <Volume2 size={18} color="#2563EB" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            2. Read aloud with customer
+            <Volume2 size={18} color="#10B981" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            {copy.assisted.voiceTitle}
           </h3>
 
           {!request ? (
-            <p className="muted small">
-              Load a payment request on the left (e.g. <code>pr_sample_lunch150</code>) to display
-              its Safe-Pay verification details.
-            </p>
+            <p className="muted small">{copy.pay.notFoundBody}</p>
           ) : (
             <>
-              <div className="alert-box alert-shield" style={{ marginBottom: 14 }}>
-                <ShieldCheck size={18} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                <div>
-                  <strong style={{ color: "var(--color-navy)" }}>{shield.safePayTitle}</strong>
-                  <p className="small muted" style={{ margin: "4px 0 0" }}>
-                    {shield.safePayRule}
-                  </p>
-                  {shield.translationNote && (
-                    <p className="small muted" style={{ margin: "4px 0 0", fontStyle: "italic" }}>
-                      {shield.translationNote}
-                    </p>
-                  )}
-                </div>
+              <div className="notice ok" style={{ marginBottom: 14 }}>
+                <ShieldCheck size={18} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                <span className="small">{copy.pay.authSafetyNotice}</span>
               </div>
 
               <div className="row">
-                <span>Recipient merchant</span>
+                <span>{copy.pay.quoteMerchant}</span>
                 <strong>{request.merchant.name}</strong>
               </div>
               <div className="row">
-                <span>Payment Pointer</span>
-                <span className="mono small">{request.merchant.paymentPointer}</span>
-              </div>
-              <div className="row">
-                <span>Description</span>
+                <span>{copy.merchant.descLabel}</span>
                 <span>{request.description}</span>
               </div>
               <div className="row">
-                <span>Requested amount</span>
-                <strong className="num">{etb(request.amountEtb)}</strong>
+                <span>{copy.pay.quoteRequested}</span>
+                <strong className="num">{etb(request.amountEtb, locale)}</strong>
               </div>
               <div className="row">
-                <span>Illustrative fee</span>
-                <span className="num">{etb(feeEtb)}</span>
-              </div>
-              <div className="row">
-                <span>Reference</span>
-                <span className="mono small">{request.merchantReference}</span>
+                <span>{copy.pay.quoteFee}</span>
+                <span className="num">{etb(feeEtb, locale)}</span>
               </div>
               <div className="row" style={{ borderBottom: 0 }}>
-                <span>Status</span>
+                <span>{copy.receipt.status}</span>
                 <StatusBadge status={request.status} />
+              </div>
+
+              <div className="actions" style={{ marginTop: 10 }}>
+                <button type="button" className="chip" onClick={speakSummary}>
+                  <Volume2 size={14} aria-hidden="true" /> {copy.assisted.readOutBtn}
+                </button>
               </div>
 
               <label
@@ -199,7 +191,7 @@ export function AssistedAccessPage() {
                   borderRadius: 12,
                   border: "1px solid var(--color-border-strong)",
                   cursor: "pointer",
-                  background: customerConfirmed ? "var(--color-ok-bg)" : "var(--color-surface)",
+                  background: customerConfirmed ? "var(--color-ok-bg)" : "var(--color-surface-muted)",
                 }}
               >
                 <input
@@ -210,7 +202,9 @@ export function AssistedAccessPage() {
                   style={{ width: 20, height: 20, marginTop: 2, accentColor: "var(--color-primary)" }}
                 />
                 <span className="small" style={{ fontWeight: 600 }}>
-                  Customer verbally confirmed merchant name, ETB amount, and fee.
+                  {locale === "am"
+                    ? "ደንበኛው የነጋዴውን ስም፣ መጠን እና ክፍያ በቃል አረጋግጧል።"
+                    : "Customer verbally confirmed merchant name, ETB amount, and fee."}
                 </span>
               </label>
 
@@ -221,11 +215,11 @@ export function AssistedAccessPage() {
                   disabled={!customerConfirmed}
                   onClick={() => navigate(`/pay/${request.id}`)}
                 >
-                  <CheckCircle2 size={16} aria-hidden="true" /> Continue to customer authorization{" "}
+                  <CheckCircle2 size={16} aria-hidden="true" /> {copy.pay.approvePayBtn}{" "}
                   <ArrowRight size={15} aria-hidden="true" />
                 </button>
                 <Link className="btn" to="/customer">
-                  Back to customer
+                  {copy.pay.backDashboard}
                 </Link>
               </div>
             </>

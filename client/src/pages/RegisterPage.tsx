@@ -2,18 +2,21 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, ShieldAlert, Store, UserPlus, Wallet } from "lucide-react";
 import { useDemo } from "../DemoContext";
+import { isValidEthiopianPhone } from "../format";
+import { getCopy, localizeError } from "../i18n";
 import { AuthSplitLayout } from "../components/AuthSplitLayout";
 import { UniPayMark } from "../components/BrandMotif";
 import type { UserRole } from "../types";
 
 export function RegisterPage() {
-  const { data, registerAccount } = useDemo();
+  const { data, registerAccount, locale } = useDemo();
+  const copy = getCopy(locale);
   const navigate = useNavigate();
 
   const [accountType, setAccountType] = useState<UserRole>("customer");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+251 ");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -32,32 +35,37 @@ export function RegisterPage() {
     setError(null);
 
     if (fullName.trim().length < 2) {
-      setError("Enter your full name (at least 2 characters).");
+      setError(localizeError("Full name is required (at least 2 characters)", locale));
       return;
     }
     if (!email.trim() || !email.includes("@")) {
-      setError("Enter a valid email address.");
+      setError(localizeError("Enter a valid email address.", locale));
       return;
     }
-    if (accountType === "merchant" && !phone.trim()) {
-      setError("Phone number is required for merchant registration.");
+    const cleanPhone = phone.trim() === "+251" ? "" : phone.trim();
+    if (accountType === "merchant" && !cleanPhone) {
+      setError(copy.errors.invalidPhone);
+      return;
+    }
+    if (cleanPhone && !isValidEthiopianPhone(cleanPhone)) {
+      setError(copy.errors.invalidPhone);
       return;
     }
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(copy.errors.shortPassword);
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(copy.errors.passwordMismatch);
       return;
     }
     if (accountType === "merchant") {
       if (businessName.trim().length < 2) {
-        setError("Enter your business name.");
+        setError(locale === "am" ? "የንግድ ስም ያስገቡ።" : "Enter your business name.");
         return;
       }
       if (businessLocation.trim().length < 2) {
-        setError("Enter your business location.");
+        setError(locale === "am" ? "የንግድ አድራሻ ያስገቡ።" : "Enter your business location.");
         return;
       }
     }
@@ -67,7 +75,7 @@ export function RegisterPage() {
       const res = await registerAccount({
         fullName: fullName.trim(),
         email: email.trim(),
-        phone: phone.trim() || undefined,
+        phone: cleanPhone || undefined,
         password,
         accountType,
         businessName: accountType === "merchant" ? businessName.trim() : undefined,
@@ -77,7 +85,8 @@ export function RegisterPage() {
       });
       navigate(res.role === "merchant" ? "/merchant" : "/customer", { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not complete registration.");
+      const msg = err instanceof Error ? err.message : copy.errors.generic;
+      setError(localizeError(msg, locale));
     } finally {
       setBusy(false);
     }
@@ -87,186 +96,192 @@ export function RegisterPage() {
     <AuthSplitLayout>
       <div className="auth-mobile-brand">
         <UniPayMark size={30} />
-        <strong>UniPay Ethiopia</strong>
+        <strong>
+          {copy.brand.name} {copy.brand.country}
+        </strong>
       </div>
 
-      <h1 style={{ fontSize: 28, marginBottom: 6 }}>Create account</h1>
+      <h1 style={{ fontSize: 28, marginBottom: 6 }}>{copy.auth.registerTitle}</h1>
       <p className="muted" style={{ marginTop: 0, marginBottom: 18, fontSize: 15 }}>
-        Register as a customer or business on UniPay Ethiopia.
+        {copy.auth.registerLead}
       </p>
 
       <form onSubmit={onSubmit} noValidate>
-        <div className="auth-role-grid" role="group" aria-label="Account type">
+        <div className="auth-role-grid" role="group" aria-label={copy.auth.accountTypeLabel}>
           <button
             type="button"
-            aria-pressed={accountType === "customer"}
             className={`auth-role-card ${accountType === "customer" ? "active" : ""}`}
-            onClick={() => {
-              setAccountType("customer");
-              setError(null);
-            }}
+            onClick={() => setAccountType("customer")}
           >
-            <Wallet size={18} color={accountType === "customer" ? "#2563EB" : "#64748B"} aria-hidden="true" />
+            <Wallet
+              size={18}
+              color={accountType === "customer" ? "#F59E0B" : "#A8A29E"}
+              aria-hidden="true"
+            />
             <div>
-              <strong style={{ display: "block", fontSize: 14 }}>Customer</strong>
-              <span className="small muted">Pay merchants</span>
+              <strong style={{ display: "block", fontSize: 14 }}>{copy.auth.customerType}</strong>
+              <span className="small muted">{copy.auth.customerTypeSub}</span>
             </div>
           </button>
+
           <button
             type="button"
-            aria-pressed={accountType === "merchant"}
             className={`auth-role-card ${accountType === "merchant" ? "active" : ""}`}
-            onClick={() => {
-              setAccountType("merchant");
-              setError(null);
-            }}
+            onClick={() => setAccountType("merchant")}
           >
-            <Store size={18} color={accountType === "merchant" ? "#2563EB" : "#64748B"} aria-hidden="true" />
+            <Store
+              size={18}
+              color={accountType === "merchant" ? "#F59E0B" : "#A8A29E"}
+              aria-hidden="true"
+            />
             <div>
-              <strong style={{ display: "block", fontSize: 14 }}>Merchant</strong>
-              <span className="small muted">Accept payments</span>
+              <strong style={{ display: "block", fontSize: 14 }}>{copy.auth.merchantType}</strong>
+              <span className="small muted">{copy.auth.merchantTypeSub}</span>
             </div>
           </button>
         </div>
 
         <div className="field">
-          <label htmlFor="reg-name">Full name</label>
+          <label htmlFor="reg-name">{copy.auth.fullNameLabel}</label>
           <input
             id="reg-name"
-            autoComplete="name"
+            type="text"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="e.g. Hanna Tadesse"
+            placeholder={accountType === "customer" ? "Selamawit Bekele" : "Tadesse Kebede"}
             required
           />
         </div>
 
-        <div className="grid grid-2" style={{ gap: 10 }}>
+        <div className="grid grid-2" style={{ gap: 12 }}>
           <div className="field">
-            <label htmlFor="reg-email">Email address</label>
+            <label htmlFor="reg-email">{copy.auth.emailLabel}</label>
             <input
               id="reg-email"
               type="email"
-              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="hanna@example.com"
+              placeholder="name@campus.et"
               required
             />
           </div>
           <div className="field">
-            <label htmlFor="reg-phone">
-              Phone {accountType === "merchant" ? "(required)" : "(optional)"}
-            </label>
+            <label htmlFor="reg-phone">{copy.auth.phoneLabel}</label>
             <input
               id="reg-phone"
               type="tel"
-              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+251 9..."
-              required={accountType === "merchant"}
+              placeholder="+251 911 234 567"
             />
+            <span className="hint">{copy.auth.phoneHint}</span>
           </div>
         </div>
 
         {accountType === "merchant" && (
-          <div className="card-subtle" style={{ marginBottom: 14, padding: 14 }}>
-            <strong style={{ fontSize: 13.5, display: "block", marginBottom: 10 }}>
-              Business Information
-            </strong>
-            <div className="field">
-              <label htmlFor="reg-biz-name">Business name</label>
+          <div
+            style={{
+              marginTop: 14,
+              padding: 14,
+              borderRadius: 12,
+              background: "var(--color-surface-muted)",
+              border: "1px solid var(--color-border)",
+            }}
+          >
+            <div className="field" style={{ marginTop: 0 }}>
+              <label htmlFor="reg-bname">{copy.auth.businessNameLabel}</label>
               <input
-                id="reg-biz-name"
+                id="reg-bname"
+                type="text"
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="e.g. Campus Copy Center"
+                placeholder="e.g. JU Engineering Copy Center"
                 required
               />
             </div>
+
             <div className="grid grid-2" style={{ gap: 10 }}>
-              <div className="field" style={{ marginBottom: 0 }}>
-                <label htmlFor="reg-biz-cat">Category</label>
+              <div className="field">
+                <label htmlFor="reg-cat">{copy.auth.categoryLabel}</label>
                 <select
-                  id="reg-biz-cat"
+                  id="reg-cat"
                   value={businessCategory}
                   onChange={(e) => setBusinessCategory(e.target.value)}
                 >
                   <option value="Campus Dining">Campus Dining</option>
-                  <option value="Retail & Bookstore">Retail &amp; Bookstore</option>
-                  <option value="Campus Health">Campus Health</option>
+                  <option value="Bookstore & Stationery">Bookstore &amp; Stationery</option>
+                  <option value="Cafe & Tea House">Cafe &amp; Tea House</option>
                   <option value="Student Services">Student Services</option>
                 </select>
               </div>
-              <div className="field" style={{ marginBottom: 0 }}>
-                <label htmlFor="reg-biz-prov">Settlement rail</label>
-                <select
-                  id="reg-biz-prov"
-                  value={settlementProviderId}
-                  onChange={(e) => setSettlementProviderId(e.target.value)}
-                >
-                  {(data?.providers ?? []).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.shortName}
-                    </option>
-                  ))}
-                </select>
+              <div className="field">
+                <label htmlFor="reg-loc">{copy.auth.campusOrAddressLabel}</label>
+                <input
+                  id="reg-loc"
+                  type="text"
+                  value={businessLocation}
+                  onChange={(e) => setBusinessLocation(e.target.value)}
+                  required
+                />
               </div>
             </div>
-            <div className="field" style={{ marginTop: 10, marginBottom: 6 }}>
-              <label htmlFor="reg-biz-loc">Business location</label>
-              <input
-                id="reg-biz-loc"
-                value={businessLocation}
-                onChange={(e) => setBusinessLocation(e.target.value)}
-                placeholder="e.g. Main campus, Jimma University"
-                required
-              />
+
+            <div className="field">
+              <label htmlFor="reg-prov">{copy.auth.settlementProviderLabel}</label>
+              <select
+                id="reg-prov"
+                value={settlementProviderId}
+                onChange={(e) => setSettlementProviderId(e.target.value)}
+              >
+                {(data?.providers ?? [
+                  { id: "prv_bank_a", name: "Demo Bank A" },
+                  { id: "prv_wallet_b", name: "Demo Wallet B" },
+                ]).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({locale === "am" ? "ማስመሰያ" : "Simulated"})
+                  </option>
+                ))}
+              </select>
             </div>
-            <div
-              className="small muted"
-              style={{ display: "flex", alignItems: "flex-start", gap: 6, marginTop: 6 }}
-            >
-              <ShieldAlert size={14} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-              <span>
-                Merchant accounts start as <strong>Pending Verification</strong> and do not receive
-                verified merchant status automatically.
+
+            <div className="notice" style={{ marginTop: 10 }}>
+              <ShieldAlert size={15} color="#F59E0B" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+              <span className="small">
+                {locale === "am"
+                  ? "አዲስ የነጋዴ መለያዎች በማረጋገጫ ሂደት (PENDING_REVIEW) ይጀምራሉ።"
+                  : "New merchant accounts enter verification review (PENDING_REVIEW) rather than auto-verified status."}
               </span>
             </div>
           </div>
         )}
 
-        <div className="grid grid-2" style={{ gap: 10 }}>
+        <div className="grid grid-2" style={{ gap: 12 }}>
           <div className="field">
-            <label htmlFor="reg-pw">Password</label>
+            <label htmlFor="reg-pw">{copy.auth.passwordLabel}</label>
             <div className="pw-wrap">
               <input
                 id="reg-pw"
                 type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 6 chars"
+                placeholder="Min 6 characters"
                 required
               />
               <button
                 type="button"
                 className="pw-toggle"
-                aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? copy.auth.hidePassword : copy.auth.showPassword}
               >
-                {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
               </button>
             </div>
           </div>
-
           <div className="field">
-            <label htmlFor="reg-pw2">Confirm password</label>
+            <label htmlFor="reg-pw2">{copy.auth.confirmPasswordLabel}</label>
             <input
               id="reg-pw2"
               type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Repeat password"
@@ -276,21 +291,26 @@ export function RegisterPage() {
         </div>
 
         {error && (
-          <div className="alert-box alert-error" role="alert" style={{ marginBottom: 14 }}>
+          <div className="notice bad" role="alert" style={{ marginTop: 14 }}>
             {error}
           </div>
         )}
 
-        <button className="btn btn-primary" type="submit" disabled={busy} style={{ width: "100%" }}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={busy}
+          style={{ width: "100%", marginTop: 16 }}
+        >
           <UserPlus size={16} aria-hidden="true" />
-          <span>{busy ? "Creating account…" : "Create Account"}</span>
+          <span>{busy ? copy.auth.creatingAccount : copy.auth.createAccountBtn}</span>
         </button>
       </form>
 
-      <p className="small muted" style={{ textAlign: "center", marginTop: 14, marginBottom: 0 }}>
-        Already have an account?{" "}
+      <p className="small muted" style={{ textAlign: "center", marginTop: 16 }}>
+        {copy.auth.alreadyHaveAccount}{" "}
         <Link to="/login" style={{ color: "var(--color-primary)", fontWeight: 600 }}>
-          Sign In
+          {copy.auth.signInBtn}
         </Link>
       </p>
     </AuthSplitLayout>

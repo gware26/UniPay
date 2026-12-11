@@ -3,13 +3,16 @@ import { Link } from "react-router-dom";
 import { RefreshCw, Settings2 } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
+import { when } from "../format";
+import { getCopy, localizeError } from "../i18n";
 import { OpenPaymentsTestnetPanel } from "../components/OpenPaymentsTestnetPanel";
 import { ProtocolInspector } from "../components/ProtocolInspector";
 import { PageSkeleton } from "../components/Skeleton";
 import type { PaymentRequest, SimulatedEvent } from "../types";
 
 export function SimulatorPage() {
-  const { data, setConfig, reset } = useDemo();
+  const { data, setConfig, reset, locale } = useDemo();
+  const copy = getCopy(locale);
   const [feeInput, setFeeInput] = useState("2");
   const [delayInput, setDelayInput] = useState("1400");
   const [events, setEvents] = useState<SimulatedEvent[]>([]);
@@ -48,19 +51,20 @@ export function SimulatorPage() {
     const feeEtb = Number(feeInput);
     const processDelayMs = Number(delayInput);
     if (!Number.isFinite(feeEtb) || feeEtb < 0 || feeEtb > 500) {
-      setError("Fee must be between 0 and 500 ETB.");
+      setError(locale === "am" ? "ክፍያው ከ0 እስከ 500 ብር መሆን አለበት።" : "Fee must be between 0 and 500 ETB.");
       return;
     }
     if (!Number.isFinite(processDelayMs) || processDelayMs < 0 || processDelayMs > 5000) {
-      setError("Delay must be between 0 and 5000 ms.");
+      setError(locale === "am" ? "መዘግየቱ ከ0 እስከ 5000 ms መሆን አለበት።" : "Delay must be between 0 and 5000 ms.");
       return;
     }
     try {
       await setConfig({ feeEtb, processDelayMs });
-      setSavedMsg("Sandbox settings saved.");
+      setSavedMsg(copy.profile.savedMsg);
       await loadEvents();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update settings");
+      const msg = err instanceof Error ? err.message : copy.errors.generic;
+      setError(localizeError(msg, locale));
     }
   };
 
@@ -68,45 +72,40 @@ export function SimulatorPage() {
 
   return (
     <div className="page" style={{ maxWidth: 960 }}>
-      <div className="kicker">Sandbox Controls</div>
-      <h1>Provider Simulation</h1>
-      <p className="lede">
-        Switch between simulated success or failure, adjust fee, or reset balances.
-      </p>
+      <div className="kicker">{copy.nav.simulator}</div>
+      <h1>{copy.simulator.title}</h1>
+      <p className="lede">{copy.simulator.subtitle}</p>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
-        {/* Left: Outcome & Fee Controls */}
         <form className="card" onSubmit={applySettings} noValidate>
           <h3>
-            <Settings2 size={17} aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            Simulation Settings
+            <Settings2 size={17} color="#F59E0B" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            {copy.simulator.outcomeTitle}
           </h3>
+          <p className="small muted">{copy.simulator.outcomeDesc}</p>
 
-          <div className="field" style={{ marginTop: 12 }}>
-            <label>Payment Outcome Mode</label>
-            <div className="actions" style={{ marginTop: 4 }} role="group" aria-label="Payment outcome mode">
-              <button
-                type="button"
-                aria-pressed={data.demoConfig.defaultOutcome === "success"}
-                className={`btn ${data.demoConfig.defaultOutcome === "success" ? "btn-primary" : ""}`}
-                onClick={() => void setConfig({ defaultOutcome: "success" })}
-              >
-                Success (Approve)
-              </button>
-              <button
-                type="button"
-                aria-pressed={data.demoConfig.defaultOutcome === "failure"}
-                className={`btn ${data.demoConfig.defaultOutcome === "failure" ? "btn-danger" : ""}`}
-                onClick={() => void setConfig({ defaultOutcome: "failure" })}
-              >
-                Failure (Decline)
-              </button>
-            </div>
+          <div className="actions" style={{ marginTop: 10 }} role="group" aria-label={copy.simulator.outcomeTitle}>
+            <button
+              type="button"
+              aria-pressed={data.demoConfig.defaultOutcome === "success"}
+              className={`btn ${data.demoConfig.defaultOutcome === "success" ? "btn-primary" : ""}`}
+              onClick={() => void setConfig({ defaultOutcome: "success" })}
+            >
+              {copy.simulator.modeSuccess}
+            </button>
+            <button
+              type="button"
+              aria-pressed={data.demoConfig.defaultOutcome === "failure"}
+              className={`btn ${data.demoConfig.defaultOutcome === "failure" ? "btn-danger" : ""}`}
+              onClick={() => void setConfig({ defaultOutcome: "failure" })}
+            >
+              {copy.simulator.modeFail}
+            </button>
           </div>
 
-          <div className="grid grid-2" style={{ gap: 12 }}>
+          <div className="grid grid-2" style={{ gap: 12, marginTop: 10 }}>
             <div className="field">
-              <label htmlFor="sim-fee">Service Fee (ETB)</label>
+              <label htmlFor="sim-fee">{copy.simulator.feeLabel}</label>
               <input
                 id="sim-fee"
                 type="number"
@@ -132,100 +131,76 @@ export function SimulatorPage() {
           </div>
 
           {error && (
-            <p className="error" role="alert">
+            <p className="error" role="alert" style={{ marginTop: 10 }}>
               {error}
             </p>
           )}
           {savedMsg && (
-            <p className="oktext small" role="status">
-              {savedMsg}
-            </p>
+            <div className="notice ok" style={{ marginTop: 10 }}>
+              <span>{savedMsg}</span>
+            </div>
           )}
 
           <div className="actions">
-            <button className="btn btn-primary" type="submit">
-              Save
+            <button type="submit" className="btn btn-primary">
+              {copy.simulator.applyBtn}
             </button>
             <button
-              className="btn"
               type="button"
-              onClick={() =>
-                void reset().then(() => {
-                  setSavedMsg("Balances and transactions reset.");
-                  void loadEvents();
-                })
-              }
+              className="btn"
+              onClick={async () => {
+                await reset();
+                setSavedMsg(copy.simulator.resetDone);
+                await loadEvents();
+              }}
             >
-              <RefreshCw size={15} aria-hidden="true" /> Reset All Data
+              <RefreshCw size={14} aria-hidden="true" /> {copy.simulator.resetBtn}
             </button>
           </div>
         </form>
 
-        {/* Right: Providers List */}
         <section className="card">
-          <h3>Simulated Providers</h3>
-          <div className="grid" style={{ gap: 10, marginTop: 12 }}>
-            {data.providers.map((p) => (
-              <div
-                key={p.id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "12px 14px",
-                  borderRadius: "var(--radius-md)",
-                  border: "1px solid var(--color-border)",
-                }}
-              >
-                <div>
-                  <strong>{p.shortName}</strong>
-                  <div className="mono small muted">{p.adapterName}</div>
+          <h3>{copy.simulator.activityTitle}</h3>
+          {events.length === 0 ? (
+            <p className="muted small">{copy.history.empty}</p>
+          ) : (
+            <div style={{ display: "grid", gap: 8, maxHeight: 310, overflowY: "auto" }}>
+              {events.slice(0, 12).map((ev) => (
+                <div
+                  key={ev.id}
+                  style={{
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    background: "var(--color-surface-muted)",
+                    border: "1px solid var(--color-border)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <span className="mono small" style={{ color: "var(--color-primary)" }}>
+                      {ev.type}
+                    </span>
+                    <span className="small muted">{when(ev.createdAt, locale)}</span>
+                  </div>
+                  <div className="small" style={{ marginTop: 2 }}>
+                    {ev.summary}
+                  </div>
                 </div>
-                <span className="badge warn">SIMULATED</span>
-              </div>
-            ))}
-          </div>
-          <div className="actions">
-            {data.sampleRequestId && (
-              <Link className="btn btn-navy" to={`/pay/${data.sampleRequestId}`}>
-                Try 150 ETB Checkout
-              </Link>
-            )}
+              ))}
+            </div>
+          )}
+          <div className="actions" style={{ marginTop: 12 }}>
+            <Link className="btn" to="/customer">
+              {copy.nav.dashboard}
+            </Link>
+            <Link className="btn" to="/merchant">
+              {copy.nav.merchantPos}
+            </Link>
           </div>
         </section>
       </div>
 
-      {/* Collapsible Open Payments Technical Details */}
+      {traceRequest && <ProtocolInspector steps={traceRequest.protocolSteps} />}
       <OpenPaymentsTestnetPanel onCompleted={() => void loadEvents()} />
-      <ProtocolInspector
-        steps={traceRequest?.protocolSteps}
-        title="Protocol & GNAP Trace (150 ETB Sample)"
-        defaultOpen={false}
-      />
-
-      {events.length > 0 && (
-        <section className="card" style={{ marginTop: 20 }}>
-          <h3>Recent Events</h3>
-          <div className="table-wrap" style={{ marginTop: 8 }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Event</th>
-                  <th>Summary</th>
-                </tr>
-              </thead>
-              <tbody>
-                {events.slice(0, 8).map((evt) => (
-                  <tr key={evt.id}>
-                    <td className="mono small">{evt.type}</td>
-                    <td className="small">{evt.summary}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

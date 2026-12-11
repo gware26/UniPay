@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, LogIn, Store, Wallet } from "lucide-react";
+import { ArrowRight, CheckCircle2, LogIn, QrCode, ShieldCheck, Store, Wallet } from "lucide-react";
 import { useDemo } from "../DemoContext";
+import { getCopy, localizeError } from "../i18n";
 import { EthiopianGeometricAccent } from "../components/BrandMotif";
 
 export function LandingPage() {
-  const { loginDemo } = useDemo();
+  const { loginDemo, locale } = useDemo();
+  const copy = getCopy(locale);
   const navigate = useNavigate();
   const [busy, setBusy] = useState<"customer" | "merchant" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -17,34 +19,35 @@ export function LandingPage() {
       await loginDemo(role);
       navigate(role === "merchant" ? "/merchant" : "/customer");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not enter demo workspace.");
+      const msg = err instanceof Error ? err.message : copy.errors.generic;
+      setError(localizeError(msg, locale));
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <div className="pub-page" style={{ maxWidth: 960 }}>
+    <div className="pub-page" style={{ maxWidth: 1000 }}>
       <section style={{ position: "relative", padding: "24px 0 12px" }}>
         <EthiopianGeometricAccent className="hero-motif" />
-        <div style={{ position: "relative", zIndex: 1, maxWidth: 640 }}>
-          <div className="kicker">UniPay</div>
-          <h1 style={{ fontSize: "clamp(32px, 4.4vw, 48px)", marginBottom: 14 }}>
-            Different Providers. One Payment Experience.
+        <div style={{ position: "relative", zIndex: 1, maxWidth: 680 }}>
+          <div className="kicker">{copy.landing.eyebrow}</div>
+          <h1 style={{ fontSize: "clamp(30px, 4.2vw, 44px)", marginBottom: 14 }}>
+            {copy.landing.title}
           </h1>
-          <p className="lede" style={{ fontSize: 18 }}>
-            Pay and receive payments through one connected platform.
+          <p className="lede" style={{ fontSize: 17 }}>
+            {copy.landing.lead}
           </p>
         </div>
 
-        {/* Two Clear Entry Points */}
         {error && (
-          <div className="alert-box alert-error" role="alert" style={{ marginTop: 18 }}>
+          <div className="notice bad" role="alert" style={{ marginTop: 18 }}>
             {error}
           </div>
         )}
-        <div className="grid grid-2" style={{ marginTop: 32, position: "relative", zIndex: 1 }}>
-          <article className="card" style={{ display: "grid", gap: 14, alignContent: "space-between" }}>
+
+        <div className="grid grid-2" style={{ marginTop: 28, position: "relative", zIndex: 1 }}>
+          <article className="card" style={{ display: "grid", gap: 16, alignContent: "space-between" }}>
             <div>
               <div
                 style={{
@@ -60,36 +63,36 @@ export function LandingPage() {
               >
                 <Wallet size={22} aria-hidden="true" />
               </div>
-              <h2 style={{ fontSize: 22, marginBottom: 6 }}>Customer</h2>
+              <h2 style={{ fontSize: 21, marginBottom: 6 }}>{copy.landing.customerEntry}</h2>
               <p className="muted" style={{ margin: 0 }}>
-                Make payments across participating providers with one scan.
+                {copy.auth.demoCustomerDesc}
               </p>
             </div>
-            <div className="actions" style={{ marginTop: 6 }}>
+            <div className="actions" style={{ marginTop: 4 }}>
               <button
                 type="button"
                 className="btn btn-primary"
                 disabled={busy !== null}
                 onClick={() => void enterDemo("customer")}
               >
-                {busy === "customer" ? "Signing in…" : "Continue as Customer"}{" "}
+                {busy === "customer" ? copy.auth.signingIn : copy.auth.continueCustomer}
                 <ArrowRight size={15} aria-hidden="true" />
               </button>
               <Link className="btn" to="/login">
-                <LogIn size={14} aria-hidden="true" /> Sign in
+                <LogIn size={14} aria-hidden="true" /> {copy.landing.signInLink}
               </Link>
             </div>
           </article>
 
-          <article className="card" style={{ display: "grid", gap: 14, alignContent: "space-between" }}>
+          <article className="card" style={{ display: "grid", gap: 16, alignContent: "space-between" }}>
             <div>
               <div
                 style={{
                   width: 44,
                   height: 44,
                   borderRadius: 12,
-                  background: "var(--color-surface-muted)",
-                  color: "var(--color-navy)",
+                  background: "var(--color-ok-bg)",
+                  color: "var(--color-ok-text)",
                   display: "grid",
                   placeItems: "center",
                   marginBottom: 14,
@@ -97,52 +100,60 @@ export function LandingPage() {
               >
                 <Store size={22} aria-hidden="true" />
               </div>
-              <h2 style={{ fontSize: 22, marginBottom: 6 }}>Merchant</h2>
+              <h2 style={{ fontSize: 21, marginBottom: 6 }}>{copy.landing.merchantEntry}</h2>
               <p className="muted" style={{ margin: 0 }}>
-                Accept payments with QR codes and track confirmations live.
+                {copy.auth.demoMerchantDesc}
               </p>
             </div>
-            <div className="actions" style={{ marginTop: 6 }}>
+            <div className="actions" style={{ marginTop: 4 }}>
               <button
                 type="button"
                 className="btn btn-navy"
                 disabled={busy !== null}
                 onClick={() => void enterDemo("merchant")}
               >
-                {busy === "merchant" ? "Signing in…" : "Continue as Merchant"}{" "}
+                {busy === "merchant" ? copy.auth.signingIn : copy.auth.continueMerchant}
                 <ArrowRight size={15} aria-hidden="true" />
               </button>
               <Link className="btn" to="/register">
-                Create Account
+                {copy.landing.registerLink}
               </Link>
             </div>
           </article>
         </div>
 
-        <div
-          className="card-subtle"
-          style={{
-            marginTop: 22,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <span className="small muted">
-            Evaluators can launch either demo dashboard above or sign in at <strong>/login</strong>.
-          </span>
-          <div style={{ display: "flex", gap: 10 }}>
-            <Link className="chip" to="/demo" style={{ textDecoration: "none" }}>
-              Demo Access
-            </Link>
-            <Link className="chip" to="/simulator" style={{ textDecoration: "none" }}>
-              Sandbox Controls
-            </Link>
-            <Link className="chip" to="/architecture" style={{ textDecoration: "none" }}>
-              Technical Info
-            </Link>
+        <section style={{ marginTop: 32 }}>
+          <h2 style={{ fontSize: 20, marginBottom: 14 }}>{copy.landing.howItWorksTitle}</h2>
+          <div className="grid grid-3">
+            <div className="card-subtle">
+              <QrCode size={18} color="#F59E0B" aria-hidden="true" style={{ marginBottom: 8 }} />
+              <strong style={{ display: "block", marginBottom: 4 }}>{copy.landing.step1Title}</strong>
+              <p className="small muted" style={{ margin: 0 }}>
+                {copy.landing.step1Desc}
+              </p>
+            </div>
+            <div className="card-subtle">
+              <Wallet size={18} color="#10B981" aria-hidden="true" style={{ marginBottom: 8 }} />
+              <strong style={{ display: "block", marginBottom: 4 }}>{copy.landing.step2Title}</strong>
+              <p className="small muted" style={{ margin: 0 }}>
+                {copy.landing.step2Desc}
+              </p>
+            </div>
+            <div className="card-subtle">
+              <CheckCircle2 size={18} color="#F59E0B" aria-hidden="true" style={{ marginBottom: 8 }} />
+              <strong style={{ display: "block", marginBottom: 4 }}>{copy.landing.step3Title}</strong>
+              <p className="small muted" style={{ margin: 0 }}>
+                {copy.landing.step3Desc}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <div className="notice" style={{ marginTop: 24 }}>
+          <ShieldCheck size={18} color="#10B981" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+          <div>
+            <strong style={{ display: "block", fontSize: 14 }}>{copy.landing.honestNoteTitle}</strong>
+            <span className="small muted">{copy.landing.honestNoteBody}</span>
           </div>
         </div>
       </section>

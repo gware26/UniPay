@@ -1,58 +1,69 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-
-const PROTOCOL_ROLES = [
-  ["Open Payments", "Standard REST APIs for payment requests, quotes, and user consent.", "Simulated locally + optional live Testnet bridge"],
-  ["Interledger (ILP)", "Protocol routing value packets across connected ledgers.", "Represented in adapter routing layer"],
-  ["Rafiki", "Open-source FSP server implementing Open Payments & ILP.", "Future bank / wallet FSP integration"],
-  ["EthSwitch / EIPS", "Existing Ethiopian national payment switch.", "Complemented via future approved integrations"],
-] as const;
+import { useDemo } from "../DemoContext";
+import { getCopy } from "../i18n";
 
 export function ArchitecturePage() {
-  return (
-    <div className="pub-page" style={{ maxWidth: 880 }}>
-      <div className="kicker">Technical Overview</div>
-      <h1>How UniPay Works</h1>
-      <p className="lede">
-        UniPay coordinates payments between customers, merchants, and participating providers through
-        one clean workflow. Simulated providers run locally; no real bank accounts or funds move here.
-      </p>
+  const { locale } = useDemo();
+  const copy = getCopy(locale);
 
-      <div className="grid grid-3" style={{ marginTop: 24 }}>
+  const protocolRoles =
+    locale === "am"
+      ? [
+          ["Open Payments", "የተደራጀ የክፍያ ጥያቄ፣ ዋጋ እና ፈቃድ ኤፒአይ", "በሞዴል ተቀርጿል (ማስመሰያ እና የTestnet መገኛ)"],
+          ["Payment Pointers", "የነጋዴ እና የደንበኛ የክፍያ አድራሻ ($...)", "ለሁሉም የማሳያ መለያዎች ተተግብሯል"],
+          ["Interledger Protocol", "በተገናኙ መረቦች መካከል እሴት ማስተላለፊያ", "በአዳፕተር በይነገጽ ተወክሏል"],
+          ["Rafiki", "የOpen Payments አገልጋይ ትግበራ", "ለወደፊት Testnet ግንኙነት አማራጭ ድልድይ"],
+          ["EthSwitch / Chapa", "ነባር የኢትዮጵያ የክፍያ መሠረተ ልማት", "አብሮ የሚሠራ (ያልተገናኘ / ፈቃድ ይፈልጋል)"],
+        ]
+      : [
+          ["Open Payments", "Standardized payment, quote, and authorization API", "Modelled in checkout + optional Testnet bridge"],
+          ["Payment Pointers", "Reusable wallet identity ($...)", "Assigned to all customer and merchant profiles"],
+          ["Interledger Protocol", "Value-transfer protocol across compatible ledgers", "Represented cleanly via provider adapter interface"],
+          ["Rafiki", "Open-source Open Payments server implementation", "Optional external Testnet inspection / bridge"],
+          ["EthSwitch / Chapa", "Existing Ethiopian national switch & gateways", "Complementary layer (not directly connected yet)"],
+        ];
+
+  return (
+    <div className="page" style={{ maxWidth: 900 }}>
+      <div className="kicker">{copy.nav.architecture}</div>
+      <h1>{copy.brand.tagline}</h1>
+      <p className="lede">{copy.landing.honestNoteBody}</p>
+
+      <div className="grid grid-3" style={{ marginTop: 22 }}>
         <article className="card">
-          <h3>1. Request</h3>
+          <h3>{copy.landing.step1Title}</h3>
           <p className="small muted" style={{ margin: 0 }}>
-            Merchant creates an ETB request with a QR code and payment link.
+            {copy.landing.step1Desc}
           </p>
         </article>
         <article className="card">
-          <h3>2. Consent</h3>
+          <h3>{copy.landing.step2Title}</h3>
           <p className="small muted" style={{ margin: 0 }}>
-            Customer selects a provider, reviews transparent fees, and approves safely without a PIN.
+            {copy.landing.step2Desc}
           </p>
         </article>
         <article className="card">
-          <h3>3. Settlement</h3>
+          <h3>{copy.landing.step3Title}</h3>
           <p className="small muted" style={{ margin: 0 }}>
-            Provider adapter returns success or decline; balances, status, and receipts update once
-            confirmed.
+            {copy.landing.step3Desc}
           </p>
         </article>
       </div>
 
       <section className="card" style={{ marginTop: 20 }}>
-        <h3>Standards &amp; Implementation Status</h3>
+        <h3>{locale === "am" ? "ደረጃዎች እና የአሁኑ ትግበራ ሁኔታ" : "Standards & Implementation Status"}</h3>
         <div className="table-wrap" style={{ marginTop: 10 }}>
           <table className="table">
             <thead>
               <tr>
-                <th>Layer</th>
-                <th>Role</th>
-                <th>Status in UniPay</th>
+                <th>{locale === "am" ? "ንብርብር" : "Layer"}</th>
+                <th>{locale === "am" ? "ሚና" : "Role"}</th>
+                <th>{locale === "am" ? "በዩኒፔይ ውስጥ ያለው ሁኔታ" : "Status in UniPay"}</th>
               </tr>
             </thead>
             <tbody>
-              {PROTOCOL_ROLES.map(([name, role, status]) => (
+              {protocolRoles.map(([name, role, status]) => (
                 <tr key={name}>
                   <td>
                     <strong>{name}</strong>
@@ -67,11 +78,11 @@ export function ArchitecturePage() {
       </section>
 
       <div className="actions">
-        <Link className="btn btn-primary" to="/pay/pr_sample_lunch150">
-          Try 150 ETB Checkout <ArrowRight size={15} aria-hidden="true" />
+        <Link className="btn btn-primary" to="/pay/req-ju-lunch-150">
+          {copy.customer.openDemoRequest} <ArrowRight size={15} aria-hidden="true" />
         </Link>
         <Link className="btn" to="/simulator">
-          Open Sandbox Controls
+          {copy.nav.simulator}
         </Link>
       </div>
     </div>

@@ -79,10 +79,23 @@ app.use(
   }),
 );
 app.use(express.json({ limit: "64kb" }));
-app.use("/api", (_req, res, next) => {
+async function commitJson(res: express.Response, data: unknown, status = 200) {
+  await store.flush();
+  res.status(status).json(data);
+}
+
+app.use("/api", async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
+  if (req.path !== "/health" && req.path !== "/demo/reset") {
+    try {
+      await store.sync();
+    } catch (err) {
+      next(err);
+      return;
+    }
+  }
   next();
 });
 
@@ -116,7 +129,7 @@ app.get("/api/demo", (_req, res) => {
   });
 });
 
-app.post("/api/auth/login", (req, res, next) => {
+app.post("/api/auth/login", async (req, res, next) => {
   try {
     const emailBody = z
       .object({
@@ -127,7 +140,7 @@ app.post("/api/auth/login", (req, res, next) => {
       .safeParse(req.body);
 
     if (emailBody.success) {
-      res.json(auth.loginWithEmail(emailBody.data));
+      await commitJson(res, auth.loginWithEmail(emailBody.data));
       return;
     }
 
@@ -139,7 +152,7 @@ app.post("/api/auth/login", (req, res, next) => {
       .safeParse(req.body);
 
     if (legacyBody.success) {
-      res.json(auth.loginSeededLegacy(legacyBody.data.role, legacyBody.data.id));
+      await commitJson(res, auth.loginSeededLegacy(legacyBody.data.role, legacyBody.data.id));
       return;
     }
 
@@ -149,7 +162,7 @@ app.post("/api/auth/login", (req, res, next) => {
   }
 });
 
-app.post("/api/auth/register", (req, res, next) => {
+app.post("/api/auth/register", async (req, res, next) => {
   try {
     const body = z
       .object({
@@ -164,16 +177,16 @@ app.post("/api/auth/register", (req, res, next) => {
         settlementProviderId: z.string().optional(),
       })
       .parse(req.body);
-    res.status(201).json(auth.register(body));
+    await commitJson(res, auth.register(body), 201);
   } catch (err) {
     next(err);
   }
 });
 
-app.post("/api/auth/demo", (req, res, next) => {
+app.post("/api/auth/demo", async (req, res, next) => {
   try {
     const body = z.object({ role: z.enum(["customer", "merchant"]) }).parse(req.body);
-    res.json(auth.loginDemo(body.role));
+    await commitJson(res, auth.loginDemo(body.role));
   } catch (err) {
     next(err);
   }
@@ -191,21 +204,29 @@ app.get("/api/auth/me", (req, res, next) => {
   }
 });
 
-app.post("/api/auth/logout", (req, res) => {
-  const token = bearerToken(req);
-  const user = token ? auth.fromToken(token) : null;
-  const actor = user?.profileId ?? "session";
-  payments.notifications.emit("auth.session", actor, "User signed out of prototype session.");
-  store.persist();
-  res.json({ ok: true });
+app.post("/api/auth/logout", async (req, res, next) => {
+  try {
+    const token = bearerToken(req);
+    const user = token ? auth.fromToken(token) : null;
+    const actor = user?.profileId ?? "session";
+    payments.notifications.emit("auth.session", actor, "User signed out of prototype session.");
+    store.persist();
+    await commitJson(res, { ok: true });
+  } catch (err) {
+    next(err);
+  }
 });
 
-app.post("/api/demo/reset", (_req, res) => {
-  const data = payments.reset();
-  res.json({ ok: true, demoConfig: data.demoConfig });
+app.post("/api/demo/reset", async (_req, res, next) => {
+  try {
+    const data = payments.reset();
+    await commitJson(res, { ok: true, demoConfig: data.demoConfig });
+  } catch (err) {
+    next(err);
+  }
 });
 
-app.patch("/api/demo/config", (req, res, next) => {
+app.patch("/api/demo/config", async (req, res, next) => {
   try {
     const body = z
       .object({
@@ -214,7 +235,7 @@ app.patch("/api/demo/config", (req, res, next) => {
         processDelayMs: z.number().min(0).max(5000).optional(),
       })
       .parse(req.body);
-    res.json(payments.setDemoConfig(body));
+    await commitJson(res, payments.setDemoConfig(body));
   } catch (err) {
     next(err);
   }
@@ -232,7 +253,7 @@ app.get("/api/merchants", (_req, res) => {
   res.json(payments.merchants());
 });
 
-app.post("/api/merchants", (req, res, next) => {
+app.post("/api/merchants", async (req, res, next) => {
   try {
     requireRole(req, "merchant");
     const body = z
@@ -244,7 +265,7 @@ app.post("/api/merchants", (req, res, next) => {
         destinationProviderId: z.string().min(1),
       })
       .parse(req.body);
-    res.status(201).json(payments.createMerchant(body));
+    await commitJson(res, payments.createMerchant(body), 201);
   } catch (err) {
     next(err);
   }
@@ -293,20 +314,23 @@ app.get("/api/merchants/:id/transactions", (req, res, next) => {
   }
 });
 
-app.get("/api/merchants/:id/payment-requests", (req, res, next) => {
+app.get("/api/merchants/:id/payment-requests", async (req, res, next) => {
   try {
     const user = requireRole(req, "merchant");
     if (user.profileId !== req.params.id) {
       throw new HttpError(403, "Forbidden: you can only view your own payment requests.");
     }
     const base = requestBaseUrl(req);
-    res.json(payments.merchantRequests(req.params.id).map((r) => payments.hydrate(r, base)));
+    await commitJson(
+      res,
+      payments.merchantRequests(req.params.id).map((r) => payments.hydrate(r, base)),
+    );
   } catch (err) {
     next(err);
   }
 });
 
-app.post("/api/transactions/:id/reconcile", (req, res, next) => {
+app.post("/api/transactions/:id/reconcile", async (req, res, next) => {
   try {
     const user = requireRole(req, "merchant");
     const existing = payments.transaction(req.params.id);
@@ -319,7 +343,7 @@ app.post("/api/transactions/:id/reconcile", (req, res, next) => {
       })
       .optional()
       .parse(req.body);
-    res.json(payments.reconcileTransaction(req.params.id, body?.reconciled));
+    await commitJson(res, payments.reconcileTransaction(req.params.id, body?.reconciled));
   } catch (err) {
     next(err);
   }
@@ -329,7 +353,7 @@ app.get("/api/customers", (_req, res) => {
   res.json(payments.customers());
 });
 
-app.post("/api/customers", (req, res, next) => {
+app.post("/api/customers", async (req, res, next) => {
   try {
     requireRole(req, "customer");
     const body = z
@@ -339,7 +363,7 @@ app.post("/api/customers", (req, res, next) => {
         defaultProviderId: z.string().min(1),
       })
       .parse(req.body);
-    res.status(201).json(payments.createCustomer(body));
+    await commitJson(res, payments.createCustomer(body), 201);
   } catch (err) {
     next(err);
   }
@@ -365,7 +389,7 @@ app.get("/api/customers/:id/transactions", (req, res, next) => {
   }
 });
 
-app.post("/api/payment-requests", (req, res, next) => {
+app.post("/api/payment-requests", async (req, res, next) => {
   try {
     const user = requireRole(req, "merchant");
     const body = z
@@ -381,13 +405,13 @@ app.post("/api/payment-requests", (req, res, next) => {
     }
     const base = requestBaseUrl(req);
     const created = payments.createPaymentRequest({ ...body, publicAppUrlOverride: base });
-    res.status(201).json(payments.hydrate(created, base));
+    await commitJson(res, payments.hydrate(created, base), 201);
   } catch (err) {
     next(err);
   }
 });
 
-app.get("/api/payment-requests/:id", (req, res, next) => {
+app.get("/api/payment-requests/:id", async (req, res, next) => {
   try {
     const found = payments.paymentRequest(req.params.id);
     const caller = optionalAuth(req);
@@ -402,13 +426,13 @@ app.get("/api/payment-requests/:id", (req, res, next) => {
     ) {
       throw new HttpError(403, "Forbidden: this payment request belongs to another customer.");
     }
-    res.json(payments.hydrate(found, requestBaseUrl(req)));
+    await commitJson(res, payments.hydrate(found, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
 });
 
-app.get("/api/receipts/:id", (req, res, next) => {
+app.get("/api/receipts/:id", async (req, res, next) => {
   try {
     const found = payments.paymentRequest(req.params.id);
     if (found.id !== SEEDED_IDS.sampleRequest) {
@@ -419,13 +443,13 @@ app.get("/api/receipts/:id", (req, res, next) => {
         throw new HttpError(403, "Forbidden: you do not have access to this receipt.");
       }
     }
-    res.json(payments.hydrate(found, requestBaseUrl(req)));
+    await commitJson(res, payments.hydrate(found, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
 });
 
-app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
+app.post("/api/payment-requests/:id/resolve", async (req, res, next) => {
   try {
     const user = requireRole(req, "customer");
     const body = z.object({ customerId: z.string().min(1) }).parse(req.body);
@@ -433,13 +457,13 @@ app.post("/api/payment-requests/:id/resolve", (req, res, next) => {
       throw new HttpError(403, "Forbidden: customerId does not match active session.");
     }
     const resolved = payments.resolve(req.params.id, body.customerId);
-    res.json(payments.hydrate(resolved, requestBaseUrl(req)));
+    await commitJson(res, payments.hydrate(resolved, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
 });
 
-app.post("/api/payment-requests/:id/quote", (req, res, next) => {
+app.post("/api/payment-requests/:id/quote", async (req, res, next) => {
   try {
     const user = requireRole(req, "customer");
     const body = z
@@ -452,13 +476,13 @@ app.post("/api/payment-requests/:id/quote", (req, res, next) => {
       throw new HttpError(403, "Forbidden: customerId does not match active session.");
     }
     payments.quote(req.params.id, body.sourceProviderId, body.customerId);
-    res.json(payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
+    await commitJson(res, payments.hydrate(payments.paymentRequest(req.params.id), requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
 });
 
-app.post("/api/payment-requests/:id/cancel", (req, res, next) => {
+app.post("/api/payment-requests/:id/cancel", async (req, res, next) => {
   try {
     const user = requireRole(req, "customer");
     const body = z.object({ customerId: z.string().optional() }).optional().parse(req.body);
@@ -470,7 +494,8 @@ app.post("/api/payment-requests/:id/cancel", (req, res, next) => {
     if (existing.customerId && existing.customerId !== user.profileId) {
       throw new HttpError(403, "Forbidden: cannot cancel another customer's payment request.");
     }
-    res.json(
+    await commitJson(
+      res,
       payments.hydrate(payments.cancel(req.params.id, targetCustomerId), requestBaseUrl(req)),
     );
   } catch (err) {
@@ -502,7 +527,7 @@ app.post("/api/payments/:id/authorize", async (req, res, next) => {
         approved: body.approved,
         demoOutcome: body.demoOutcome,
       });
-      res.json(payments.hydrate(authorized, base));
+      await commitJson(res, payments.hydrate(authorized, base));
       return;
     }
 
@@ -512,7 +537,7 @@ app.post("/api/payments/:id/authorize", async (req, res, next) => {
       approved: body.approved,
       demoOutcome: body.demoOutcome,
     });
-    res.json(payments.hydrate(result, base));
+    await commitJson(res, payments.hydrate(result, base));
   } catch (err) {
     next(err);
   }
@@ -526,13 +551,13 @@ app.post("/api/payments/:id/process", async (req, res, next) => {
       throw new HttpError(403, "Forbidden: cannot process another customer's payment.");
     }
     const result = await payments.processAuthorized(req.params.id);
-    res.json(payments.hydrate(result, requestBaseUrl(req)));
+    await commitJson(res, payments.hydrate(result, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
 });
 
-app.get("/api/payments/:id/status", (req, res, next) => {
+app.get("/api/payments/:id/status", async (req, res, next) => {
   try {
     const found = payments.paymentRequest(req.params.id);
     const caller = optionalAuth(req);
@@ -542,7 +567,7 @@ app.get("/api/payments/:id/status", (req, res, next) => {
     if (caller?.role === "customer" && found.customerId && found.customerId !== caller.profileId) {
       throw new HttpError(403, "Forbidden: this request belongs to another customer.");
     }
-    res.json(payments.hydrate(found, requestBaseUrl(req)));
+    await commitJson(res, payments.hydrate(found, requestBaseUrl(req)));
   } catch (err) {
     next(err);
   }
@@ -575,8 +600,7 @@ app.post("/api/open-payments/start", async (req, res, next) => {
       })
       .parse(req.body);
     const result = await opTestnet.startTestnetPayment(body);
-    store.persist();
-    res.json(result);
+    await commitJson(res, result);
   } catch (err) {
     next(err);
   }
@@ -591,14 +615,14 @@ app.post("/api/open-payments/complete", async (req, res, next) => {
       })
       .parse(req.body);
     const result = await opTestnet.completeTestnetPayment(body);
-    store.persist();
-    res.json(result);
+    await commitJson(res, result);
   } catch (err) {
     next(err);
   }
 });
 
-app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use(async (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  await store.flush().catch(() => undefined);
   if (err instanceof z.ZodError) {
     res.status(400).json({ error: "Invalid request", details: err.issues[0]?.message });
     return;

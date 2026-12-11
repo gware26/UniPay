@@ -390,6 +390,7 @@ export class PaymentProcessingService {
       `Submitting simulated transfer to ${adapter.adapterName}.`,
     );
     this.store.persist();
+    await this.store.flush();
 
     this.locks.add(request.id);
     try {
@@ -405,8 +406,10 @@ export class PaymentProcessingService {
         processDelayMs: this.store.data.demoConfig.processDelayMs,
       });
 
+      // Re-pull latest shared store snapshot before final commit so concurrent requests are preserved
+      await this.store.sync();
       const latest = this.store.data.paymentRequests.find((p) => p.id === request.id);
-      if (!latest || latest.status !== "PROCESSING") return request;
+      if (!latest || latest.status !== "PROCESSING") return latest ?? request;
 
       const debitEtb = roundEtb(Number(latest.quote?.debitAmount.value ?? latest.amountEtb * 100) / 100);
       const receiveEtb = roundEtb(Number(latest.quote?.receiveAmount.value ?? latest.amountEtb * 100) / 100);

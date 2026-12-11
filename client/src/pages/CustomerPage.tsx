@@ -4,7 +4,7 @@ import { ArrowRight, History, Play, QrCode, RefreshCw } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, extractRequestId, when } from "../format";
-import { getCopy, localizeError } from "../i18n";
+import { getCopy, localizeError, t3 } from "../i18n";
 import { PageSkeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
 import type { Provider, TransactionRecord } from "../types";
@@ -40,9 +40,12 @@ export function CustomerPage() {
     const id = extractRequestId(manual);
     if (!id) {
       setError(
-        locale === "am"
-          ? "ትክክለኛ የክፍያ ሊንክ ወይም መለያ (pr_…) ያስገቡ።"
-          : "Enter a valid payment link or request ID (pr_…).",
+        t3(
+          locale,
+          "Enter a valid payment link or request ID (pr_…).",
+          "ትክክለኛ የክፍያ ሊንክ ወይም መለያ (pr_…) ያስገቡ።",
+          "Liinkii kaffaltii sirrii ykn eenyummaa gaaffii (pr_…) galchi.",
+        ),
       );
       return;
     }
@@ -162,7 +165,7 @@ export function CustomerPage() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {providers.map((p) => (
               <span key={p.id} className="badge muted" style={{ padding: "6px 12px", fontSize: 13 }}>
-                {p.shortName} ({locale === "am" ? "ማስመሰያ" : "Simulated"})
+                {p.shortName} ({t3(locale, "Simulated", "ማስመሰያ", "Fakkeessaa")})
               </span>
             ))}
           </div>

@@ -99,7 +99,7 @@ export function ReceiptPage() {
           </div>
         )}
         <div className="row">
-          <span>{locale === "am" ? "የነጋዴ ማጣቀሻ" : "Merchant reference"}</span>
+          <span>{copy.receipt.merchant}</span>
           <span className="mono small">{request.merchantReference}</span>
         </div>
         {request.customer && (

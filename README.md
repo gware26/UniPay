@@ -168,6 +168,9 @@ CREATE TABLE transactions (
 | `GET` | `/api/merchants/:id/summary` | Daily, monthly, and per-provider channel summary |
 | `GET` | `/api/merchants/:id/transactions` | Filterable by `providerId`, `status`, `q`, `minAmount`, `dateFrom`, `dateTo` |
 | `POST` | `/api/transactions/:id/reconcile` | Persist transaction reconciliation flag (`{ reconciled }`) |
+| `GET` | `/api/providers/compatibility` | Verify source-to-destination route interoperability (`UNSUPPORTED_ROUTE` vs compatible) |
+| `GET` | `/api/voice/capabilities` | Report active ASR/TTS capabilities & multilingual voice guardrails |
+| `POST` | `/api/voice/interpret` | Structured intent parser across English, Amharic & Afaan Oromo (non-authorizing) |
 | `POST` | `/api/payment-requests` | Create merchant payment request + simulated incoming payment (merchant-scoped) |
 | `GET` | `/api/payment-requests/:id` | Hydrated request details (expires automatically past `expiresAt`) |
 | `POST` | `/api/payment-requests/:id/resolve` | Resolve Payment Pointer for a customer (customer-scoped) |
@@ -218,10 +221,33 @@ node scripts/api-check.mjs
 5. Transaction filtering (`providerId`, `status`, `minAmount`, `dateFrom`, `dateTo`) & persistent reconciliation
 6. Duplicate payment rejection (`409 Conflict`)
 7. Role-based access control (`401` / `403`), cross-account IDOR protection, `+251` Ethiopian phone validation, `/api/account/profile` updates, and sandbox password recovery (while keeping seeded demo credentials protected)
+8. Provider route compatibility enforcement (`422 UNSUPPORTED_ROUTE` for closed-loop `prv_test -> prv_wallet_b`) and multilingual **UniPay Voice** structured NLU intents across English, Amharic (`ስንት ነው?`), and Afaan Oromo (`Baankii A fayyadami`, `mirkaneessi`) with PIN blocking (`SECURITY_BLOCK`), amount mismatch disambiguation, and non-authorizing voice confirmation guardrails
 
 ---
 
-## 7. Known Limitations & Future Integration Requirements
+## 7. UniPay Voice — Speech & AI Architecture, Cost & Honest Limitations
+
+- **Supported Languages (`EN` / `አማርኛ` / `Afaan Oromoo`)**: Full localized UI, payment prompts, readback scripts, receipts, and error messages across English, Amharic (`Noto Sans Ethiopic`), and Afaan Oromo (`Qubee`), switchable mid-checkout without losing active payment state.
+- **Modular Speech Service (`client/src/voice/speechAdapters.ts` + `server/src/services/voice.ts`)**:
+  - **Speech Recognition**: Uses the browser `WebSpeechRecognitionAdapter` (`SpeechRecognition` / `webkitSpeechRecognition`) at zero API cost (`\$0`) with lazy microphone permission. When mic permission is denied, unsupported, or when a browser lacks `om-ET` / `am-ET` ASR packs, the UI gracefully surfaces live text input + large accessible intent chips (`How much?`, `Who receives?`, `Use Bank A`, `Use Wallet B`, `Repeat`, `Ready to confirm`, `Cancel`).
+  - **Text-to-Speech**: Uses `BrowserSpeechSynthesisAdapter` (`window.speechSynthesis`) with Play, Pause/Resume, Repeat, Stop, and `0.85x` Slow / `1.0x` Normal speed controls. If the host OS lacks an Amharic or Afaan Oromo voice pack, UniPay avoids garbled English phonetics and displays clear live visual captions (`ttsNoNativeVoice`).
+  - **Structured AI Intent Layer**: Server-side `interpretVoiceCommand` strictly maps utterances to safe, predefined UI actions — never mutating balances, never collecting PINs/OTPs (`SECURITY_BLOCK`), flagging amount mismatches instead of guessing, and always requiring explicit customer confirmation on **Approve & Pay**.
+  - **Optional External Speech Extension**: External cloud ASR/TTS engines (e.g., Google Cloud Speech-to-Text, Whisper, or open-source Afaan Oromo/Amharic acoustic models) can plug into the adapter interface strictly on the backend (`GOOGLE_SPEECH_API_KEY` / `OPENAI_API_KEY`) subject to per-minute cloud billing and explicit user audio privacy consent; none are required or invoked in this sandbox.
+
+### 9-Step Voice Checkout Walkthrough (Afaan Oromo / Multilingual)
+1. Sign in as **Demo Merchant** → create a `150 ETB` request selecting `Simulated Wallet B` as receiving provider.
+2. Open the QR / payment link as **Demo Customer** → UniPay Voice loads at checkout (`/pay/:id`).
+3. Switch language to **Afaan Oromoo (`OM`)** via header or Voice card without losing request state.
+4. Click **Odeeffannoo Dubbisi** (`Read Payment Details`) or speak/type `"Meeqa?"` (`"How much?"`) to hear merchant, amount, receiving rail, and status.
+5. Select **Simulated Bank A** (compatible) or test **Sandbox Wallet** (blocked with clear `"Karaa hin deeggaramne"` explanation + supported alternatives).
+6. Review quote (`150.00 ETB` + `2.00 ETB` fee = `152.00 ETB`).
+7. Listen to the confirmation prompt; explicitly tap **Mirkaneessi fi Kaffali** (`Approve & Pay`) — voice alone never debits funds.
+8. Backend verifies state, idempotency, and simulated settlement.
+9. UniPay Voice announces the verified result and links to the spoken/printable digital receipt.
+
+---
+
+## 8. Known Limitations & Future Integration Requirements
 
 - All provider adapters (`DemoBankAAdapter`, `DemoWalletBAdapter`, `SimulatedProviderAdapter`) are local simulations; no real money or bank credentials are handled.
 - Real CBE, Telebirr, EthSwitch/EIPS, Chapa, or Rafiki/ILP connectivity requires formal partnerships, sandbox/production API credentials, provider-hosted GNAP/IdP consent, and National Bank of Ethiopia regulatory compliance.

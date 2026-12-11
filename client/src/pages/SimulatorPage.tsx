@@ -4,7 +4,7 @@ import { RefreshCw, Settings2 } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { when } from "../format";
-import { getCopy, localizeError } from "../i18n";
+import { getCopy, localizeError, t3 } from "../i18n";
 import { OpenPaymentsTestnetPanel } from "../components/OpenPaymentsTestnetPanel";
 import { ProtocolInspector } from "../components/ProtocolInspector";
 import { PageSkeleton } from "../components/Skeleton";
@@ -51,11 +51,25 @@ export function SimulatorPage() {
     const feeEtb = Number(feeInput);
     const processDelayMs = Number(delayInput);
     if (!Number.isFinite(feeEtb) || feeEtb < 0 || feeEtb > 500) {
-      setError(locale === "am" ? "ክፍያው ከ0 እስከ 500 ብር መሆን አለበት።" : "Fee must be between 0 and 500 ETB.");
+      setError(
+        t3(
+          locale,
+          "Fee must be between 0 and 500 ETB.",
+          "ክፍያው ከ0 እስከ 500 ብር መሆን አለበት።",
+          "Kaffaltiin tajaajilaa Birrii 0 hanga 500 gidduu ta'uu qaba.",
+        ),
+      );
       return;
     }
     if (!Number.isFinite(processDelayMs) || processDelayMs < 0 || processDelayMs > 5000) {
-      setError(locale === "am" ? "መዘግየቱ ከ0 እስከ 5000 ms መሆን አለበት።" : "Delay must be between 0 and 5000 ms.");
+      setError(
+        t3(
+          locale,
+          "Delay must be between 0 and 5000 ms.",
+          "መዘግየቱ ከ0 እስከ 5000 ms መሆን አለበት።",
+          "Turmaanni 0 hanga 5000 ms gidduu ta'uu qaba.",
+        ),
+      );
       return;
     }
     try {

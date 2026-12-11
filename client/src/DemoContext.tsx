@@ -9,7 +9,7 @@ const STORAGE_LOCALE_KEY = "unipay_locale_v1";
 function loadStoredLocale(): Locale {
   try {
     const raw = localStorage.getItem(STORAGE_LOCALE_KEY);
-    if (raw === "am" || raw === "en") return raw;
+    if (raw === "am" || raw === "en" || raw === "om") return raw;
   } catch {
     // ignore storage errors
   }

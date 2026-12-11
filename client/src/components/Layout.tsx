@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useDemo } from "../DemoContext";
-import { getCopy } from "../i18n";
+import { getCopy, localeLabels, localeShortLabels, type Locale } from "../i18n";
 import { UniPayMark } from "./BrandMotif";
 
 const PUBLIC_PATHS = new Set(["/", "/architecture", "/login", "/register", "/auth"]);
@@ -51,21 +51,29 @@ export function Layout() {
     <div
       role="group"
       aria-label="Language switcher"
+      data-testid="locale-toggle"
       style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
     >
-      <button
-        type="button"
-        className="proto-pill"
-        onClick={() => setLocale(locale === "en" ? "am" : "en")}
-        aria-label={locale === "en" ? "Switch language to Amharic" : "Switch language to English"}
-        data-testid="locale-toggle"
-        style={{
-          borderColor: locale === "am" ? "var(--color-primary)" : undefined,
-        }}
-      >
-        <Globe size={12} color="#F59E0B" aria-hidden="true" />
-        <span>{locale === "en" ? "አማርኛ" : "English"}</span>
-      </button>
+      <Globe size={12} color="#F59E0B" aria-hidden="true" style={{ marginRight: 2 }} />
+      {(["en", "am", "om"] as const).map((loc: Locale) => (
+        <button
+          key={loc}
+          type="button"
+          className="proto-pill"
+          onClick={() => setLocale(loc)}
+          aria-pressed={locale === loc}
+          aria-label={`Switch language to ${localeLabels[loc]}`}
+          data-testid={`locale-${loc}`}
+          style={{
+            padding: "3px 8px",
+            background: locale === loc ? "var(--color-primary)" : undefined,
+            color: locale === loc ? "var(--color-on-primary)" : undefined,
+            borderColor: locale === loc ? "var(--color-primary)" : undefined,
+          }}
+        >
+          <span>{localeShortLabels[loc]}</span>
+        </button>
+      ))}
     </div>
   );
 
@@ -83,10 +91,14 @@ export function Layout() {
             {outcome === "failure"
               ? locale === "am"
                 ? "ሁነታ፡ ውድቅ"
-                : "Mode: Decline"
+                : locale === "om"
+                  ? "Haala: Diddaa"
+                  : "Mode: Decline"
               : locale === "am"
                 ? "ሁነታ፡ ይሳካ"
-                : "Mode: Approve"}
+                : locale === "om"
+                  ? "Haala: Milkaa'ina"
+                  : "Mode: Approve"}
           </span>
         </Link>
       </div>

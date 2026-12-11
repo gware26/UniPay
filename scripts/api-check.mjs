@@ -380,10 +380,112 @@ async function main() {
   });
   if (!relogin.token) throw new Error("expected login after password reset");
 
+  // Scenario 7: Route Compatibility Check & UniPay Voice Multilingual Intents (EN / AM / OM)
+  const badCompat = await call("/api/providers/compatibility?sourceId=prv_test&destId=prv_wallet_b");
+  if (badCompat.compatible !== false || badCompat.code !== "UNSUPPORTED_ROUTE") {
+    throw new Error("expected prv_test -> prv_wallet_b to report UNSUPPORTED_ROUTE");
+  }
+  const goodCompat = await call("/api/providers/compatibility?sourceId=prv_bank_a&destId=prv_wallet_b");
+  if (goodCompat.compatible !== true) throw new Error("expected prv_bank_a -> prv_wallet_b compatible");
+
+  const voiceReq = await call(
+    "/api/payment-requests",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        merchantId: demo.merchant.id,
+        amountEtb: 150,
+        description: "Voice Accessible Lunch",
+        destinationProviderId: "prv_wallet_b",
+      }),
+    },
+    merchantAuth.token,
+  );
+  await expectStatus(
+    `/api/payment-requests/${voiceReq.id}/quote`,
+    { method: "POST", body: JSON.stringify({ customerId: "cst_abebe", sourceProviderId: "prv_test" }) },
+    customerAuth.token,
+    422,
+    "reject unsupported route quote",
+  );
+
+  const caps = await call("/api/voice/capabilities");
+  if (!Array.isArray(caps.supportedLocales) || caps.supportedLocales.length !== 3) {
+    throw new Error("expected 3 supported locales in voice capabilities");
+  }
+
+  // Afaan Oromo provider selection
+  const omSelect = await call("/api/voice/interpret", {
+    method: "POST",
+    body: JSON.stringify({ transcript: "Baankii A fayyadami", locale: "om", requestId: voiceReq.id }),
+  });
+  if (omSelect.intent !== "SELECT_PROVIDER" || omSelect.providerId !== "prv_bank_a") {
+    throw new Error(`expected Afaan Oromo provider select, got ${JSON.stringify(omSelect)}`);
+  }
+
+  // Amharic amount inquiry
+  const amAmount = await call("/api/voice/interpret", {
+    method: "POST",
+    body: JSON.stringify({ transcript: "ስንት ነው?", locale: "am", requestId: voiceReq.id }),
+  });
+  if (amAmount.intent !== "EXPLAIN_AMOUNT" || !amAmount.spokenReply.includes("150")) {
+    throw new Error(`expected Amharic amount explain, got ${JSON.stringify(amAmount)}`);
+  }
+
+  // Language switch command
+  const switchOm = await call("/api/voice/interpret", {
+    method: "POST",
+    body: JSON.stringify({ transcript: "Switch language to Afaan Oromo", locale: "en", requestId: voiceReq.id }),
+  });
+  if (switchOm.intent !== "CHANGE_LANGUAGE" || switchOm.targetLocale !== "om") {
+    throw new Error("expected language change intent to om");
+  }
+
+  // Amount mismatch guard
+  const mismatch = await call("/api/voice/interpret", {
+    method: "POST",
+    body: JSON.stringify({ transcript: "Pay 250 birr", locale: "en", requestId: voiceReq.id }),
+  });
+  if (!mismatch.disambiguationRequired) throw new Error("expected amount mismatch disambiguation");
+
+  // Unavailable provider guard
+  const unavail = await call("/api/voice/interpret", {
+    method: "POST",
+    body: JSON.stringify({ transcript: "Use CBE", locale: "en", requestId: voiceReq.id }),
+  });
+  if (!unavail.disambiguationRequired) throw new Error("expected unavailable CBE disambiguation");
+
+  // PIN safety guard
+  const pinBlock = await call("/api/voice/interpret", {
+    method: "POST",
+    body: JSON.stringify({ transcript: "my pin is 1234", locale: "en", requestId: voiceReq.id }),
+  });
+  if (pinBlock.intent !== "SECURITY_BLOCK" || !pinBlock.securityBlocked) {
+    throw new Error("expected PIN security block");
+  }
+
+  // Voice confirm must NEVER auto-complete financial authorization
+  const confirmPrep = await call("/api/voice/interpret", {
+    method: "POST",
+    body: JSON.stringify({
+      transcript: "mirkaneessi",
+      locale: "om",
+      requestId: voiceReq.id,
+      checkoutStep: "review",
+    }),
+  });
+  if (confirmPrep.intent !== "PREPARE_CONFIRMATION" || !confirmPrep.requiresExplicitConfirm) {
+    throw new Error("expected PREPARE_CONFIRMATION with explicit confirm requirement");
+  }
+  const reqAfterVoice = await call(`/api/payment-requests/${voiceReq.id}`, {}, customerAuth.token);
+  if (reqAfterVoice.status === "SUCCEEDED") {
+    throw new Error("voice command must never authorize payment directly");
+  }
+
   await call("/api/auth/logout", { method: "POST" }, merchantAuth.token);
   await call("/api/demo/reset", { method: "POST" });
   console.log(
-    "ALL API, RBAC, IDOR, +251 PHONE, PROFILE, RECOVERY, EXPIRY/FAIL/CANCEL & DATE-FILTER CHECKS PASSED!",
+    "ALL API, RBAC, IDOR, +251 PHONE, PROFILE, RECOVERY, COMPATIBILITY, VOICE (EN/AM/OM) & SAFETY CHECKS PASSED!",
   );
 }
 

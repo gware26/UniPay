@@ -6,6 +6,7 @@ import { JsonStore } from "./store.js";
 import { AuthService } from "./services/auth.js";
 import { HttpError, PaymentServices, PROTOTYPE_DISCLAIMER } from "./services/payments.js";
 import { OpenPaymentsTestnetService } from "./services/openPaymentsTestnet.js";
+import { getVoiceCapabilities, interpretVoiceCommand } from "./services/voice.js";
 import { SEEDED_IDS } from "./seed.js";
 import { id } from "./ids.js";
 
@@ -450,6 +451,82 @@ app.get("/api/customers/:id/transactions", (req, res, next) => {
   }
 });
 
+app.get("/api/providers/compatibility", (req, res, next) => {
+  try {
+    const sourceId = typeof req.query.sourceId === "string" ? req.query.sourceId : "";
+    const destId = typeof req.query.destId === "string" ? req.query.destId : "";
+    if (!sourceId || !destId) {
+      throw new HttpError(400, "sourceId and destId query parameters are required");
+    }
+    res.json(payments.checkCompatibility(sourceId, destId));
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/voice/capabilities", (_req, res) => {
+  res.json(getVoiceCapabilities());
+});
+
+app.post("/api/voice/interpret", authRateLimit("voice", 60, 60_000), (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        transcript: z.string().max(300),
+        locale: z.enum(["en", "am", "om"]),
+        requestId: z.string().optional(),
+        selectedProviderId: z.string().nullable().optional(),
+        checkoutStep: z.enum(["source", "review", "processing", "result"]).optional(),
+      })
+      .parse(req.body);
+
+    const providers = payments.providers();
+    let context: Parameters<typeof interpretVoiceCommand>[0]["context"] = {
+      availableProviders: providers.map((p) => ({ id: p.id, shortName: p.shortName })),
+      selectedProviderId: body.selectedProviderId,
+      checkoutStep: body.checkoutStep,
+    };
+
+    if (body.requestId) {
+      const reqObj = payments.paymentRequest(body.requestId);
+      const hydrated = payments.hydrate(reqObj);
+      const destId = hydrated.destinationProvider.id;
+      const compatIds = providers
+        .filter((p) => payments.checkCompatibility(p.id, destId).compatible)
+        .map((p) => p.id);
+      const feeEtb = hydrated.quote
+        ? Number(hydrated.quote.feeAmount.value) / 100
+        : store.data.demoConfig.feeEtb;
+      const totalEtb = hydrated.quote
+        ? Number(hydrated.quote.debitAmount.value) / 100
+        : hydrated.amountEtb + feeEtb;
+
+      context = {
+        ...context,
+        requestId: hydrated.id,
+        merchantName: hydrated.merchant.name,
+        amountEtb: hydrated.amountEtb,
+        feeEtb,
+        totalEtb,
+        status: hydrated.status,
+        destinationProviderId: destId,
+        destinationProviderName: hydrated.destinationProvider.shortName,
+        compatibleProviderIds: compatIds,
+      };
+    }
+
+    res.json(
+      interpretVoiceCommand({
+        transcript: body.transcript,
+        locale: body.locale,
+        context,
+      }),
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.post("/api/payment-requests", async (req, res, next) => {
   try {
     const user = requireRole(req, "merchant");
@@ -459,6 +536,7 @@ app.post("/api/payment-requests", async (req, res, next) => {
         amountEtb: z.number().min(0.01, "Amount must be at least 0.01 ETB").max(1000000),
         description: z.string().trim().min(1, "Description cannot be empty").max(120),
         merchantReference: z.string().trim().max(40).optional(),
+        destinationProviderId: z.string().min(1).optional(),
       })
       .parse(req.body);
     if (body.merchantId !== user.profileId) {

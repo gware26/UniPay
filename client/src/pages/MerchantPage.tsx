@@ -5,7 +5,7 @@ import { Check, Copy, ExternalLink, PlusCircle, QrCode, RefreshCw } from "lucide
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
-import { getCopy, localizeError } from "../i18n";
+import { getCopy, localizeError, t3 } from "../i18n";
 import { StatusBadge } from "../components/StatusBadge";
 import { PageSkeleton } from "../components/Skeleton";
 import type { PaymentRequest, TransactionRecord } from "../types";
@@ -19,6 +19,7 @@ export function MerchantPage() {
   const [amount, setAmount] = useState("150");
   const [description, setDescription] = useState("Lunch");
   const [reference, setReference] = useState("");
+  const [receivingProviderId, setReceivingProviderId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -73,6 +74,12 @@ export function MerchantPage() {
     [data, merchantId],
   );
 
+  useEffect(() => {
+    if (merchant?.destinationProviderId && !receivingProviderId) {
+      setReceivingProviderId(merchant.destinationProviderId);
+    }
+  }, [merchant?.destinationProviderId, receivingProviderId]);
+
   const activeRequest = useMemo(
     () => requests.find((r) => r.id === selectedId) ?? null,
     [requests, selectedId],
@@ -113,6 +120,7 @@ export function MerchantPage() {
         amountEtb,
         description: description.trim(),
         merchantReference: reference.trim() || undefined,
+        destinationProviderId: receivingProviderId || undefined,
       });
       setSelectedId(req.id);
       await load(merchantId);
@@ -130,7 +138,14 @@ export function MerchantPage() {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
     } catch {
-      setError(locale === "am" ? "ሊንኩን ከገጹ መቅዳት አልተቻለም።" : "Copy the link directly below.");
+      setError(
+        t3(
+          locale,
+          "Copy the link directly below.",
+          "ሊንኩን ከገጹ መቅዳት አልተቻለም።",
+          "Liinkicha kallattiin gadii garagalchi.",
+        ),
+      );
     }
   };
 
@@ -217,9 +232,9 @@ export function MerchantPage() {
           <h3 style={{ marginBottom: 10 }}>{copy.merchant.createTitle}</h3>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
             {[
-              [locale === "am" ? "ምሳ · 150 ብር" : "Lunch · 150 ETB", "150", "Lunch"],
-              [locale === "am" ? "ሻይ · 45 ብር" : "Tea · 45 ETB", "45", "Tea & Snack"],
-              [locale === "am" ? "ክሊኒክ · 120 ብር" : "Clinic Rx · 120 ETB", "120", "Clinic Prescription"],
+              [t3(locale, "Lunch · 150 ETB", "ምሳ · 150 ብር", "Laaqana · Birrii 150"), "150", "Lunch"],
+              [t3(locale, "Tea · 45 ETB", "ሻይ · 45 ብር", "Shaayii · Birrii 45"), "45", "Tea & Snack"],
+              [t3(locale, "Clinic Rx · 120 ETB", "ክሊኒክ · 120 ብር", "Kilinikii · Birrii 120"), "120", "Clinic Prescription"],
             ].map(([label, pAmt, pDesc]) => (
               <button
                 key={label}
@@ -265,6 +280,20 @@ export function MerchantPage() {
               onChange={(e) => setReference(e.target.value)}
               placeholder={copy.merchant.extRefPlaceholder}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="recv-prov">{copy.merchant.receivingProviderLabel}</label>
+            <select
+              id="recv-prov"
+              value={receivingProviderId || merchant?.destinationProviderId || "prv_wallet_b"}
+              onChange={(e) => setReceivingProviderId(e.target.value)}
+            >
+              {data.providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.shortName}
+                </option>
+              ))}
+            </select>
           </div>
           {error && (
             <p className="error" role="alert">

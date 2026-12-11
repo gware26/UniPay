@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { CheckCircle2, Globe, Phone, Save, ShieldCheck, User } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { formatEthiopianPhone, isValidEthiopianPhone } from "../format";
-import { getCopy, localizeError, localeLabels, type Locale } from "../i18n";
+import { getCopy, localizeError, localeLabels, t3, type Locale } from "../i18n";
 import { PageSkeleton } from "../components/Skeleton";
 
 export function ProfilePage() {
@@ -48,7 +48,14 @@ export function ProfilePage() {
     setSaved(false);
 
     if (fullName.trim().length < 2) {
-      setError(locale === "am" ? "ሙሉ ስም ቢያንስ 2 ፊደላት መሆን አለበት።" : "Full name must be at least 2 characters.");
+      setError(
+        t3(
+          locale,
+          "Full name must be at least 2 characters.",
+          "ሙሉ ስም ቢያንስ 2 ፊደላት መሆን አለበት።",
+          "Maqaan guutuun yoo xiqqaate qubee 2 ta'uu qaba.",
+        ),
+      );
       return;
     }
 
@@ -58,7 +65,14 @@ export function ProfilePage() {
     }
 
     if (user.role === "merchant" && businessName.trim().length < 2) {
-      setError(locale === "am" ? "የንግድ ስም ማስገባት ያስፈልጋል።" : "Business name is required.");
+      setError(
+        t3(
+          locale,
+          "Business name is required.",
+          "የንግድ ስም ማስገባት ያስፈልጋል።",
+          "Maqaan daldalaa barbaachisaadha.",
+        ),
+      );
       return;
     }
 
@@ -193,7 +207,7 @@ export function ProfilePage() {
             >
               {data.providers.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} — {locale === "am" ? "ማስመሰያ" : "Simulated"}
+                  {p.name} — {t3(locale, "Simulated", "ማስመሰያ", "Fakkeessaa")}
                 </option>
               ))}
             </select>
@@ -201,8 +215,8 @@ export function ProfilePage() {
 
           <div className="field">
             <label htmlFor="prof-locale">{copy.profile.languageLabel}</label>
-            <div className="auth-role-grid" style={{ marginBottom: 0 }}>
-              {(["en", "am"] as const).map((loc) => (
+            <div className="grid grid-3" style={{ gap: 8, marginBottom: 0 }}>
+              {(["en", "am", "om"] as const).map((loc) => (
                 <button
                   key={loc}
                   type="button"
@@ -215,7 +229,7 @@ export function ProfilePage() {
                   <div>
                     <strong style={{ display: "block", fontSize: 14 }}>{localeLabels[loc]}</strong>
                     <span className="small muted">
-                      {loc === "en" ? "International UI" : "የኢትዮጵያ በይነገጽ"}
+                      {loc === "en" ? "International UI" : loc === "am" ? "የኢትዮጵያ በይነገጽ" : "Afaan Oromoo"}
                     </span>
                   </div>
                 </button>

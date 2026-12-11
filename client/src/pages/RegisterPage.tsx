@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, ShieldAlert, Store, UserPlus, Wallet } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { isValidEthiopianPhone } from "../format";
-import { getCopy, localizeError } from "../i18n";
+import { getCopy, localizeError, t3 } from "../i18n";
 import { AuthSplitLayout } from "../components/AuthSplitLayout";
 import { UniPayMark } from "../components/BrandMotif";
 import type { UserRole } from "../types";
@@ -61,11 +61,11 @@ export function RegisterPage() {
     }
     if (accountType === "merchant") {
       if (businessName.trim().length < 2) {
-        setError(locale === "am" ? "የንግድ ስም ያስገቡ።" : "Enter your business name.");
+        setError(t3(locale, "Enter your business name.", "የንግድ ስም ያስገቡ።", "Maqaa daldalaa galchi."));
         return;
       }
       if (businessLocation.trim().length < 2) {
-        setError(locale === "am" ? "የንግድ አድራሻ ያስገቡ።" : "Enter your business location.");
+        setError(t3(locale, "Enter your business location.", "የንግድ አድራሻ ያስገቡ።", "Teessoo daldalaa galchi."));
         return;
       }
     }
@@ -238,7 +238,7 @@ export function RegisterPage() {
                   { id: "prv_wallet_b", name: "Demo Wallet B" },
                 ]).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({locale === "am" ? "ማስመሰያ" : "Simulated"})
+                    {p.name} ({t3(locale, "Simulated", "ማስመሰያ", "Fakkeessaa")})
                   </option>
                 ))}
               </select>
@@ -247,9 +247,12 @@ export function RegisterPage() {
             <div className="notice" style={{ marginTop: 10 }}>
               <ShieldAlert size={15} color="#F59E0B" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
               <span className="small">
-                {locale === "am"
-                  ? "አዲስ የነጋዴ መለያዎች በማረጋገጫ ሂደት (PENDING_REVIEW) ይጀምራሉ።"
-                  : "New merchant accounts enter verification review (PENDING_REVIEW) rather than auto-verified status."}
+                {t3(
+                  locale,
+                  "New merchant accounts enter verification review (PENDING_REVIEW) rather than auto-verified status.",
+                  "አዲስ የነጋዴ መለያዎች በማረጋገጫ ሂደት (PENDING_REVIEW) ይጀምራሉ።",
+                  "Herregni daldalaa haaraan mirkaneessa eeggachaa (PENDING_REVIEW) eegala.",
+                )}
               </span>
             </div>
           </div>

@@ -79,6 +79,7 @@ export interface ProtocolTraceStep {
 export interface PaymentRequest {
   id: string;
   merchantId: string;
+  destinationProviderId?: string;
   amountEtb: number;
   currency: "ETB";
   description: string;

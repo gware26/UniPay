@@ -171,8 +171,62 @@ export const api = {
     amountEtb: number;
     description: string;
     merchantReference?: string;
+    destinationProviderId?: string;
   }) =>
     request<PaymentRequest>("/api/payment-requests", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  providerCompatibility: (sourceId: string, destId: string) =>
+    request<{
+      compatible: boolean;
+      code: "SAME_PROVIDER" | "INTEROPERABLE_SANDBOX" | "UNSUPPORTED_ROUTE";
+      reason: string;
+      supportedSourceIds: string[];
+      supportedSourceNames: string[];
+    }>(`/api/providers/compatibility?sourceId=${encodeURIComponent(sourceId)}&destId=${encodeURIComponent(destId)}`),
+  voiceCapabilities: () =>
+    request<{
+      externalCloudSpeechConfigured: boolean;
+      intentEngine: string;
+      supportedLocales: Array<{
+        code: "en" | "am" | "om";
+        name: string;
+        speechRecognitionMode: string;
+        textToSpeechMode: string;
+      }>;
+      safetyNotice: string;
+    }>("/api/voice/capabilities"),
+  voiceInterpret: (body: {
+    transcript: string;
+    locale: "en" | "am" | "om";
+    requestId?: string;
+    selectedProviderId?: string | null;
+    checkoutStep?: "source" | "review" | "processing" | "result";
+  }) =>
+    request<{
+      ok: boolean;
+      intent: string;
+      confidence: number;
+      locale: "en" | "am" | "om";
+      targetLocale?: "en" | "am" | "om";
+      providerId?: string;
+      disambiguationRequired?: boolean;
+      disambiguationReason?: string;
+      securityBlocked?: boolean;
+      requiresExplicitConfirm?: boolean;
+      spokenReply: string;
+      suggestedAction:
+        | { type: "none" }
+        | { type: "set_locale"; locale: "en" | "am" | "om" }
+        | { type: "select_provider"; providerId: string }
+        | { type: "review_quote" }
+        | { type: "focus_confirm" }
+        | { type: "prompt_cancel" }
+        | { type: "repeat_summary" }
+        | { type: "announce_status" }
+        | { type: "show_help" };
+    }>("/api/voice/interpret", {
       method: "POST",
       body: JSON.stringify(body),
     }),

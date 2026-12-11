@@ -3,11 +3,13 @@ import { getCopy } from "./i18n";
 import type { PaymentState } from "./types";
 
 export function etb(amount: number, locale: Locale = "en"): string {
-  const formatted = amount.toLocaleString(locale === "am" ? "en-ET" : "en-ET", {
+  const formatted = amount.toLocaleString("en-ET", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  return locale === "am" ? `${formatted} ብር` : `${formatted} ETB`;
+  if (locale === "am") return `${formatted} ብር`;
+  if (locale === "om") return `Birrii ${formatted}`;
+  return `${formatted} ETB`;
 }
 
 export function when(iso: string, locale: Locale = "en"): string {

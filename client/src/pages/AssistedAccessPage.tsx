@@ -1,18 +1,19 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, CheckCircle2, HandHelping, ShieldAlert, ShieldCheck, Volume2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, HandHelping, ShieldAlert } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, extractRequestId } from "../format";
-import { getCopy, localizeError } from "../i18n";
+import { getCopy, localeLabels, localizeError } from "../i18n";
 import { StatusBadge } from "../components/StatusBadge";
+import { UniPayVoiceAssistant } from "../components/UniPayVoiceAssistant";
 import type { PaymentRequest } from "../types";
 
 export function AssistedAccessPage() {
   const { data, locale, setLocale } = useDemo();
   const copy = getCopy(locale);
   const navigate = useNavigate();
-  const [lookupInput, setLookupInput] = useState("req-ju-lunch-150");
+  const [lookupInput, setLookupInput] = useState("pr_sample_lunch150");
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [customerConfirmed, setCustomerConfirmed] = useState(false);
   const [loadingReq, setLoadingReq] = useState(false);
@@ -21,7 +22,7 @@ export function AssistedAccessPage() {
   const loadRequest = async (rawId: string) => {
     const id = extractRequestId(rawId);
     if (!id) {
-      setError(locale === "am" ? "ትክክለኛ መለያ ያስገቡ።" : "Enter a valid UniPay payment link or request ID.");
+      setError(copy.scan.manualLabel);
       return;
     }
     setError(null);
@@ -54,17 +55,6 @@ export function AssistedAccessPage() {
 
   const feeEtb = data?.demoConfig.feeEtb ?? 2;
 
-  const speakSummary = () => {
-    if (!request || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(
-      locale === "am"
-        ? `ለ ${request.merchant.name} ${request.amountEtb} ብር ክፍያ።`
-        : `Pay ${request.amountEtb} ETB to ${request.merchant.name} for ${request.description}.`,
-    );
-    window.speechSynthesis.speak(utterance);
-  };
-
   return (
     <div className="page">
       <div className="kicker">{copy.nav.assisted}</div>
@@ -76,28 +66,29 @@ export function AssistedAccessPage() {
         <span className="small">{copy.assisted.notice}</span>
       </div>
 
-      <div className="grid grid-2" style={{ marginTop: 20 }}>
+      <div className="grid grid-2" style={{ marginTop: 20, alignItems: "start" }}>
         <section className="card">
           <h3>
-            <HandHelping size={18} color="#F59E0B" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
+            <HandHelping
+              size={18}
+              color="#F59E0B"
+              aria-hidden="true"
+              style={{ verticalAlign: "-3px", marginRight: 6 }}
+            />
             {copy.assisted.ussdTitle}
           </h3>
 
-          <div className="actions" style={{ marginTop: 10 }}>
-            <button
-              type="button"
-              className={`chip ${locale === "en" ? "btn-primary" : ""}`}
-              onClick={() => setLocale("en")}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              className={`chip ${locale === "am" ? "btn-primary" : ""}`}
-              onClick={() => setLocale("am")}
-            >
-              አማርኛ
-            </button>
+          <div className="actions" style={{ marginTop: 10 }} role="group" aria-label="Language selection">
+            {(["en", "am", "om"] as const).map((loc) => (
+              <button
+                key={loc}
+                type="button"
+                className={`chip ${locale === loc ? "btn-primary" : ""}`}
+                onClick={() => setLocale(loc)}
+              >
+                {localeLabels[loc]}
+              </button>
+            ))}
           </div>
 
           <form onSubmit={onLookup} style={{ marginTop: 14 }}>
@@ -119,40 +110,8 @@ export function AssistedAccessPage() {
             </button>
           </form>
 
-          <div className="card-subtle" style={{ marginTop: 18 }}>
-            <strong className="small" style={{ color: "var(--color-primary)" }}>
-              {locale === "am" ? "የደህንነት መመሪያዎች" : "Safeguard Rules"}
-            </strong>
-            <ul className="small muted" style={{ paddingLeft: 18, margin: "8px 0 0" }}>
-              <li>
-                {locale === "am"
-                  ? "የደንበኛውን የባንክ ፒን ወይም OTP በፍጹም አይጠይቁ።"
-                  : "Zero PIN sharing: never ask for, view, or enter the customer's PIN/OTP."}
-              </li>
-              <li>
-                {locale === "am"
-                  ? "የነጋዴው ስም ወይም መጠን ካልተዛመደ ወዲያውኑ ያቁሙ።"
-                  : "If recipient name or amount mismatches, stop and cancel immediately."}
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        <section className="card">
-          <h3>
-            <Volume2 size={18} color="#10B981" aria-hidden="true" style={{ verticalAlign: "-3px", marginRight: 6 }} />
-            {copy.assisted.voiceTitle}
-          </h3>
-
-          {!request ? (
-            <p className="muted small">{copy.pay.notFoundBody}</p>
-          ) : (
-            <>
-              <div className="notice ok" style={{ marginBottom: 14 }}>
-                <ShieldCheck size={18} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                <span className="small">{copy.pay.authSafetyNotice}</span>
-              </div>
-
+          {request && (
+            <div style={{ marginTop: 18 }}>
               <div className="row">
                 <span>{copy.pay.quoteMerchant}</span>
                 <strong>{request.merchant.name}</strong>
@@ -172,12 +131,6 @@ export function AssistedAccessPage() {
               <div className="row" style={{ borderBottom: 0 }}>
                 <span>{copy.receipt.status}</span>
                 <StatusBadge status={request.status} />
-              </div>
-
-              <div className="actions" style={{ marginTop: 10 }}>
-                <button type="button" className="chip" onClick={speakSummary}>
-                  <Volume2 size={14} aria-hidden="true" /> {copy.assisted.readOutBtn}
-                </button>
               </div>
 
               <label
@@ -204,7 +157,9 @@ export function AssistedAccessPage() {
                 <span className="small" style={{ fontWeight: 600 }}>
                   {locale === "am"
                     ? "ደንበኛው የነጋዴውን ስም፣ መጠን እና ክፍያ በቃል አረጋግጧል።"
-                    : "Customer verbally confirmed merchant name, ETB amount, and fee."}
+                    : locale === "om"
+                      ? "Maamilli maqaa daldalaa, hamma Birrii fi kaffaltii tajaajilaa afaaniin mirkaneesseera."
+                      : "Customer confirmed merchant name, ETB amount, and fee."}
                 </span>
               </label>
 
@@ -222,9 +177,23 @@ export function AssistedAccessPage() {
                   {copy.pay.backDashboard}
                 </Link>
               </div>
-            </>
+            </div>
           )}
         </section>
+
+        <div>
+          {request ? (
+            <UniPayVoiceAssistant
+              request={request}
+              onPromptCancel={() => setCustomerConfirmed(false)}
+              onFocusConfirm={() => navigate(`/pay/${request.id}`)}
+            />
+          ) : (
+            <section className="card">
+              <p className="muted small">{copy.pay.notFoundBody}</p>
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );

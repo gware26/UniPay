@@ -4,7 +4,7 @@ import { Html5Qrcode } from "html5-qrcode";
 import { ArrowRight, QrCode } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { extractRequestId } from "../format";
-import { getCopy } from "../i18n";
+import { getCopy, t3 } from "../i18n";
 
 export function ScanPage() {
   const { locale, data } = useDemo();
@@ -19,9 +19,12 @@ export function ScanPage() {
     const id = extractRequestId(text);
     if (!id) {
       setError(
-        locale === "am"
-          ? "ይህ QR ኮድ የዩኒፔይ የክፍያ ጥያቄ አልያዘም።"
-          : "That QR did not contain a UniPay payment request.",
+        t3(
+          locale,
+          "That QR did not contain a UniPay payment request.",
+          "ይህ QR ኮድ የዩኒፔይ የክፍያ ጥያቄ አልያዘም።",
+          "Koodiin QR kun gaaffii kaffaltii UniPay hin qabu.",
+        ),
       );
       return;
     }
@@ -66,9 +69,12 @@ export function ScanPage() {
       go(text);
     } catch {
       setError(
-        locale === "am"
-          ? "ከዚህ ምስል QR ኮድ ማንበብ አልተቻለም።"
-          : "Could not read a QR code from that image.",
+        t3(
+          locale,
+          "Could not read a QR code from that image.",
+          "ከዚህ ምስል QR ኮድ ማንበብ አልተቻለም።",
+          "Suuraa kana irraa koodii QR dubbisuun hin danda'amne.",
+        ),
       );
     }
   };
@@ -79,9 +85,12 @@ export function ScanPage() {
     const id = extractRequestId(manual);
     if (!id) {
       setManualError(
-        locale === "am"
-          ? "ትክክለኛ የክፍያ ሊንክ ወይም መለያ (pr_…) ያስገቡ።"
-          : "Enter a valid UniPay payment link or request ID (pr_…).",
+        t3(
+          locale,
+          "Enter a valid UniPay payment link or request ID (pr_…).",
+          "ትክክለኛ የክፍያ ሊንክ ወይም መለያ (pr_…) ያስገቡ።",
+          "Liinkii kaffaltii sirrii ykn eenyummaa gaaffii (pr_…) galchi.",
+        ),
       );
       return;
     }
@@ -124,9 +133,12 @@ export function ScanPage() {
         <form className="card" onSubmit={onManual} noValidate>
           <h3>{copy.scan.manualLabel}</h3>
           <p className="small muted">
-            {locale === "am"
-              ? "ከነጋዴው የተገኘውን ሊንክ ወይም የጥያቄ መለያ (ለምሳሌ pr_sample_lunch150) ያስገቡ።"
-              : "Paste the payment URL from the merchant or enter a request ID such as "}
+            {t3(
+              locale,
+              "Paste the payment URL from the merchant or enter a request ID such as ",
+              "ከነጋዴው የተገኘውን ሊንክ ወይም የጥያቄ መለያ (ለምሳሌ pr_sample_lunch150) ያስገቡ።",
+              "Liinkii daldalaa irraa argatte maxxansi ykn eenyummaa akka pr_sample_lunch150 galchi.",
+            )}
             {locale === "en" && <code className="small">pr_sample_lunch150</code>}
           </p>
           <div className="field" style={{ marginTop: 14 }}>

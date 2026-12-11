@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, CheckCircle2, Lock, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Lock, ShieldAlert, Volume2 } from "lucide-react";
 import { api } from "../api";
 import { useDemo } from "../DemoContext";
 import { etb, when } from "../format";
@@ -8,9 +8,18 @@ import { getCopy, localizeError } from "../i18n";
 import { PageSkeleton } from "../components/Skeleton";
 import { ProtocolInspector } from "../components/ProtocolInspector";
 import { StatusBadge } from "../components/StatusBadge";
+import { UniPayVoiceAssistant } from "../components/UniPayVoiceAssistant";
 import type { PaymentRequest, Provider } from "../types";
 
 type Step = "source" | "review" | "processing" | "result";
+
+interface CompatInfo {
+  compatible: boolean;
+  code: "SAME_PROVIDER" | "INTEROPERABLE_SANDBOX" | "UNSUPPORTED_ROUTE";
+  reason: string;
+  supportedSourceIds: string[];
+  supportedSourceNames: string[];
+}
 
 export function PayPage() {
   const { id = "" } = useParams();
@@ -19,11 +28,14 @@ export function PayPage() {
   const navigate = useNavigate();
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [compatMap, setCompatMap] = useState<Record<string, CompatInfo>>({});
   const [sourceId, setSourceId] = useState("");
   const [step, setStep] = useState<Step>("source");
+  const [voiceOpen, setVoiceOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [duplicateTestMsg, setDuplicateTestMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const approveBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const stepList: { key: Step; label: string }[] = [
     { key: "source", label: copy.pay.stepProvider },
@@ -73,6 +85,31 @@ export function PayPage() {
     })();
   }, [id, data?.customer.id, isCustomer, locale]);
 
+  // Query backend route compatibility matrix whenever providers + destination provider load
+  useEffect(() => {
+    const destId = request?.destinationProvider.id;
+    if (!destId || providers.length === 0) return;
+    let cancelled = false;
+    void Promise.all(
+      providers.map(async (p) => {
+        const res = await api.providerCompatibility(p.id, destId);
+        return [p.id, res] as const;
+      }),
+    )
+      .then((entries) => {
+        if (cancelled) return;
+        const map: Record<string, CompatInfo> = {};
+        for (const [pid, info] of entries) {
+          map[pid] = info;
+        }
+        setCompatMap(map);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [request?.destinationProvider.id, providers]);
+
   useEffect(() => {
     if (step !== "processing" || !request || busy) return;
     const timer = setInterval(() => {
@@ -95,12 +132,28 @@ export function PayPage() {
     return () => clearInterval(timer);
   }, [step, request?.id, busy]);
 
-  const quote = async () => {
+  const compatibleProviderIds = useMemo(
+    () =>
+      providers
+        .filter((p) => compatMap[p.id]?.compatible !== false)
+        .map((p) => p.id),
+    [providers, compatMap],
+  );
+
+  const selectedCompat = sourceId ? compatMap[sourceId] : undefined;
+  const isSelectedUnsupported = selectedCompat?.compatible === false;
+
+  const quote = async (overrideProviderId?: string) => {
     if (!request || !data) return;
+    const targetSource = overrideProviderId ?? sourceId;
+    if (compatMap[targetSource]?.compatible === false) {
+      setError(localizeError(compatMap[targetSource].reason, locale));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const quoted = await api.quote(request.id, data.customer.id, sourceId);
+      const quoted = await api.quote(request.id, data.customer.id, targetSource);
       setRequest(quoted);
       setStep("review");
     } catch (err) {
@@ -173,13 +226,17 @@ export function PayPage() {
           {session?.role === "merchant"
             ? locale === "am"
               ? "ለመክፈል ወደ ደንበኛ መለያ ይቀይሩ"
-              : "Switch to Customer to Pay"
+              : locale === "om"
+                ? "Kaffaluuf gara herrega Maamilaatti jijjiiri"
+                : "Switch to Customer to Pay"
             : copy.auth.signInBtn}
         </h1>
         <p className="muted">
           {locale === "am"
             ? "ክፍያዎችን ለማጽደቅ የደንበኛ መለያ ያስፈልጋል። ይግቡ ወይም በደንበኛ ማሳያ ይቀጥሉ።"
-            : "Authorizing payments requires a customer account. Sign in or continue with the customer demo account."}
+            : locale === "om"
+              ? "Kaffaltii mirkaneessuuf herregni Maamilaa barbaachisaadha. Seeni ykn agarsiisa maamilaan itti fufi."
+              : "Authorizing payments requires a customer account. Sign in or continue with the customer demo account."}
         </p>
         <div className="actions">
           <button
@@ -220,23 +277,71 @@ export function PayPage() {
   if (!request) return <PageSkeleton rows={1} />;
 
   return (
-    <div className="page" style={{ maxWidth: 580 }}>
-      <nav className="stepper" aria-label="Payment progress" style={{ marginTop: 0 }}>
-        {stepList.map((item, idx) => {
-          const stateClass =
-            idx < currentStepIndex ? "done" : idx === currentStepIndex ? "active" : "";
-          return (
-            <span
-              key={item.key}
-              className={`stepper-item ${stateClass}`}
-              aria-current={idx === currentStepIndex ? "step" : undefined}
-            >
-              {idx < currentStepIndex && <Check size={12} aria-hidden="true" />}
-              <span>{item.label}</span>
-            </span>
-          );
-        })}
-      </nav>
+    <div className="page" style={{ maxWidth: 660 }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 10,
+          flexWrap: "wrap",
+          marginBottom: 12,
+        }}
+      >
+        <nav className="stepper" aria-label="Payment progress" style={{ margin: 0 }}>
+          {stepList.map((item, idx) => {
+            const stateClass =
+              idx < currentStepIndex ? "done" : idx === currentStepIndex ? "active" : "";
+            return (
+              <span
+                key={item.key}
+                className={`stepper-item ${stateClass}`}
+                aria-current={idx === currentStepIndex ? "step" : undefined}
+              >
+                {idx < currentStepIndex && <Check size={12} aria-hidden="true" />}
+                <span>{item.label}</span>
+              </span>
+            );
+          })}
+        </nav>
+
+        <button
+          type="button"
+          className="chip"
+          onClick={() => setVoiceOpen((v) => !v)}
+          aria-expanded={voiceOpen}
+          data-testid="toggle-voice-assistant"
+          style={
+            voiceOpen
+              ? {
+                  background: "var(--color-primary-soft)",
+                  color: "var(--color-primary)",
+                  borderColor: "var(--color-primary-ring)",
+                }
+              : undefined
+          }
+        >
+          <Volume2 size={14} aria-hidden="true" />
+          <span>{copy.voice.badge}</span>
+        </button>
+      </div>
+
+      {voiceOpen && (
+        <UniPayVoiceAssistant
+          request={request}
+          checkoutStep={step}
+          selectedProviderId={sourceId}
+          compatibleProviderIds={compatibleProviderIds}
+          onSelectProvider={(pid) => {
+            setSourceId(pid);
+            setError(null);
+            if (step !== "source") setStep("source");
+          }}
+          onRequestQuote={() => void quote()}
+          onFocusConfirm={() => approveBtnRef.current?.focus()}
+          onPromptCancel={() => void authorize(false)}
+        />
+      )}
 
       {step === "source" && (
         <div className="card">
@@ -254,7 +359,7 @@ export function PayPage() {
               </span>
               <StatusBadge status={request.status} />
             </div>
-            <div style={{ fontSize: 16, fontWeight: 700, marginTop: 6 }}>{request.merchant.name}</div>
+            <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6 }}>{request.merchant.name}</div>
             <div
               className="num"
               style={{ fontFamily: "var(--font-display)", fontSize: 36, fontWeight: 800, marginTop: 4 }}
@@ -262,7 +367,10 @@ export function PayPage() {
               {etb(request.amountEtb, locale)}
             </div>
             <div className="small muted" style={{ marginTop: 4 }}>
-              {request.description} · {request.merchantReference}
+              {request.description} · {request.merchantReference} · {copy.pay.receivingVia}:{" "}
+              <strong style={{ color: "var(--color-foreground)" }}>
+                {request.destinationProvider.shortName}
+              </strong>
             </div>
           </div>
 
@@ -270,6 +378,8 @@ export function PayPage() {
           <div className="grid" style={{ gap: 10 }} role="radiogroup" aria-label={copy.pay.stepProvider}>
             {providers.map((p) => {
               const selected = sourceId === p.id;
+              const compat = compatMap[p.id];
+              const unsupported = compat?.compatible === false;
               return (
                 <button
                   type="button"
@@ -277,23 +387,72 @@ export function PayPage() {
                   aria-checked={selected}
                   key={p.id}
                   className={`provider ${selected ? "selected" : ""}`}
-                  onClick={() => setSourceId(p.id)}
+                  style={
+                    unsupported
+                      ? { opacity: selected ? 0.92 : 0.72, borderStyle: "dashed" }
+                      : undefined
+                  }
+                  onClick={() => {
+                    setSourceId(p.id);
+                    setError(null);
+                  }}
                 >
                   <div>
                     <strong>{p.shortName}</strong>
                     <div className="small muted">
-                      {locale === "am" ? "የማስመሰያ አቅራቢ" : `Simulated ${p.kind.replace("_", " ")}`}
+                      {locale === "am"
+                        ? "የማስመሰያ አቅራቢ"
+                        : locale === "om"
+                          ? "Dhiyeessaa fakkeessaa"
+                          : `Simulated ${p.kind.replace("_", " ")}`}
                     </div>
                   </div>
-                  {selected ? (
-                    <CheckCircle2 size={20} color="#F59E0B" aria-hidden="true" />
-                  ) : (
-                    <span className="badge muted">{locale === "am" ? "ማስመሰያ" : "Simulated"}</span>
-                  )}
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    {unsupported ? (
+                      <span className="badge bad">{copy.pay.routeUnsupported}</span>
+                    ) : compat?.code === "SAME_PROVIDER" ? (
+                      <span className="badge ok">{copy.pay.routeSameProvider}</span>
+                    ) : (
+                      <span className="badge ok">{copy.pay.routeCompatible}</span>
+                    )}
+                    {selected && !unsupported && (
+                      <CheckCircle2 size={20} color="#F59E0B" aria-hidden="true" />
+                    )}
+                  </div>
                 </button>
               );
             })}
           </div>
+
+          {isSelectedUnsupported && selectedCompat && (
+            <div className="notice bad" role="alert" style={{ marginTop: 12, display: "block" }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                <AlertTriangle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>{localizeError(selectedCompat.reason, locale)}</span>
+              </div>
+              {selectedCompat.supportedSourceIds.length > 0 && (
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+                  {selectedCompat.supportedSourceIds.map((altId) => {
+                    const alt = providers.find((p) => p.id === altId);
+                    if (!alt) return null;
+                    return (
+                      <button
+                        key={alt.id}
+                        type="button"
+                        className="chip"
+                        onClick={() => {
+                          setSourceId(alt.id);
+                          setError(null);
+                        }}
+                      >
+                        {alt.shortName}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {error && (
             <p className="error" role="alert" style={{ marginTop: 10 }}>
@@ -305,9 +464,9 @@ export function PayPage() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={!sourceId || busy}
+              disabled={!sourceId || isSelectedUnsupported || busy}
               onClick={() => void quote()}
-              style={{ flex: 1 }}
+              style={{ flex: 1, minHeight: 48 }}
             >
               {busy ? copy.pay.quoting : copy.pay.getQuoteBtn}
             </button>
@@ -315,6 +474,7 @@ export function PayPage() {
               type="button"
               className="btn"
               disabled={busy}
+              style={{ minHeight: 48 }}
               onClick={() => void authorize(false)}
             >
               {copy.pay.cancelBtn}
@@ -339,6 +499,10 @@ export function PayPage() {
           <div className="row">
             <span>{copy.pay.quoteSource}</span>
             <span>{request.sourceProvider?.name ?? sourceId}</span>
+          </div>
+          <div className="row">
+            <span>{copy.pay.receivingVia}</span>
+            <span>{request.destinationProvider.shortName}</span>
           </div>
           <div className="row">
             <span>{copy.pay.quoteDestination}</span>
@@ -372,20 +536,28 @@ export function PayPage() {
 
           <div className="actions">
             <button
+              ref={approveBtnRef}
               type="button"
               className="btn btn-primary"
-              style={{ flex: 1 }}
+              style={{ flex: 1, minHeight: 50 }}
               disabled={busy}
               onClick={() => void authorize(true)}
             >
               {busy ? copy.pay.authorizing : copy.pay.approvePayBtn}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => setStep("source")}>
+            <button
+              type="button"
+              className="btn"
+              style={{ minHeight: 50 }}
+              disabled={busy}
+              onClick={() => setStep("source")}
+            >
               {copy.receipt.back}
             </button>
             <button
               type="button"
               className="btn btn-danger"
+              style={{ minHeight: 50 }}
               disabled={busy}
               onClick={() => void authorize(false)}
             >
@@ -436,6 +608,10 @@ export function PayPage() {
             <span>{request.sourceProvider?.shortName ?? "—"}</span>
           </div>
           <div className="row">
+            <span>{copy.pay.receivingVia}</span>
+            <span>{request.destinationProvider.shortName}</span>
+          </div>
+          <div className="row">
             <span>{copy.pay.txRef}</span>
             <span className="mono small">{request.settlementReference ?? request.id}</span>
           </div>
@@ -452,18 +628,27 @@ export function PayPage() {
           )}
 
           <div className="actions">
-            <Link className="btn btn-primary" to={`/receipt/${request.id}`}>
+            <Link className="btn btn-primary" style={{ minHeight: 48 }} to={`/receipt/${request.id}`}>
               {copy.pay.viewReceiptBtn}
             </Link>
-            <Link className="btn" to="/customer">
+            <Link className="btn" style={{ minHeight: 48 }} to="/customer">
               {copy.pay.backDashboard}
             </Link>
-            <button type="button" className="btn" onClick={() => navigate("/merchant")}>
+            <button
+              type="button"
+              className="btn"
+              style={{ minHeight: 48 }}
+              onClick={() => navigate("/merchant")}
+            >
               {copy.nav.merchantPos}
             </button>
             {request.status === "SUCCEEDED" && (
               <button type="button" className="chip" onClick={() => void testDuplicate()}>
-                {locale === "am" ? "ተደጋጋሚ መከላከያ ሞክር" : "Test Duplicate Block"}
+                {locale === "am"
+                  ? "ተደጋጋሚ መከላከያ ሞክር"
+                  : locale === "om"
+                    ? "Dhorkii Irra-deebii Yaali"
+                    : "Test Duplicate Block"}
               </button>
             )}
           </div>

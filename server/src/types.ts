@@ -84,6 +84,7 @@ export interface OutgoingPaymentResource {
 export interface PaymentRequest {
   id: string;
   merchantId: string;
+  destinationProviderId?: string;
   amountEtb: number;
   currency: "ETB";
   description: string;
@@ -160,6 +161,7 @@ export interface SimulatedEvent {
     | "outgoing_payment.failed"
     | "payment_request.cancelled"
     | "payment_request.expired"
+    | "payment_request.route_rejected"
     | "payment.duplicate_blocked"
     | "transaction.reconciled"
     | "auth.session";

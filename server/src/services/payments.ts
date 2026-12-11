@@ -173,10 +173,14 @@ export class PaymentRequestService {
     amountEtb: number;
     description: string;
     merchantReference?: string;
+    destinationProviderId?: string;
     publicAppUrlOverride?: string;
   }): PaymentRequest {
     const merchant = this.store.data.merchants.find((m) => m.id === input.merchantId);
     if (!merchant) throw new HttpError(404, "Merchant not found");
+    const resolvedDestId = input.destinationProviderId?.trim() || merchant.destinationProviderId;
+    const destExists = this.store.data.providers.some((p) => p.id === resolvedDestId);
+    if (!destExists) throw new HttpError(400, "Selected receiving provider does not exist");
     const roundedAmount = roundEtb(input.amountEtb);
     if (!(roundedAmount >= 0.01) || !Number.isFinite(input.amountEtb) || input.amountEtb > 1000000) {
       throw new HttpError(400, "Amount must be between 0.01 and 1,000,000 ETB");
@@ -188,10 +192,11 @@ export class PaymentRequestService {
     const now = new Date();
     const expires = new Date(now.getTime() + 30 * 60 * 1000);
     const incomingId = id("ip");
-    const adapter = this.registry.resolve(merchant.destinationProviderId);
+    const adapter = this.registry.resolve(resolvedDestId);
     const request: PaymentRequest = {
       id: requestId,
       merchantId: merchant.id,
+      destinationProviderId: resolvedDestId,
       amountEtb: roundedAmount,
       currency: "ETB",
       description,
@@ -627,9 +632,51 @@ export class PaymentServices {
     amountEtb: number;
     description: string;
     merchantReference?: string;
+    destinationProviderId?: string;
     publicAppUrlOverride?: string;
   }): PaymentRequest {
     return this.requestService.create(input);
+  }
+
+  checkCompatibility(sourceProviderId: string, destinationProviderId: string) {
+    const source = this.provider(sourceProviderId);
+    const dest = this.provider(destinationProviderId);
+
+    const routeMap: Record<string, string[]> = {
+      prv_bank_a: ["prv_bank_a", "prv_wallet_b"],
+      prv_wallet_b: ["prv_wallet_b", "prv_bank_a"],
+      prv_test: ["prv_test"],
+    };
+
+    const allowedDests = routeMap[source.id] ?? [source.id];
+    const compatible = allowedDests.includes(dest.id);
+
+    const supportedSourceProviders = this.store.data.providers.filter((p) =>
+      (routeMap[p.id] ?? [p.id]).includes(dest.id),
+    );
+    const supportedSourceIds = supportedSourceProviders.map((p) => p.id);
+    const supportedSourceNames = supportedSourceProviders.map((p) => p.shortName);
+
+    if (!compatible) {
+      return {
+        compatible: false,
+        code: "UNSUPPORTED_ROUTE" as const,
+        reason: `${source.shortName} cannot settle directly to ${dest.shortName}. Supported sources for ${dest.shortName}: ${supportedSourceNames.join(", ")}.`,
+        supportedSourceIds,
+        supportedSourceNames,
+      };
+    }
+
+    return {
+      compatible: true,
+      code: source.id === dest.id ? ("SAME_PROVIDER" as const) : ("INTEROPERABLE_SANDBOX" as const),
+      reason:
+        source.id === dest.id
+          ? `Direct ${source.shortName} transfer supported.`
+          : `Compatible simulated bridge from ${source.shortName} to ${dest.shortName}.`,
+      supportedSourceIds,
+      supportedSourceNames,
+    };
   }
 
   resolve(requestId: string, customerId: string): PaymentRequest {
@@ -667,8 +714,19 @@ export class PaymentServices {
     this.customer(customerId);
     const sourceProvider = this.provider(sourceProviderId);
     const merchant = this.merchant(request.merchantId);
-    const destinationProvider = this.provider(merchant.destinationProviderId);
+    const destId = request.destinationProviderId ?? merchant.destinationProviderId;
+    const destinationProvider = this.provider(destId);
     this.ensureNotExpired(request);
+    const compat = this.checkCompatibility(sourceProvider.id, destinationProvider.id);
+    if (!compat.compatible) {
+      this.notifications.emit(
+        "payment_request.route_rejected",
+        request.id,
+        `Rejected unsupported route ${sourceProvider.shortName} -> ${destinationProvider.shortName}.`,
+      );
+      this.store.persist();
+      throw new HttpError(422, compat.reason, "UNSUPPORTED_ROUTE");
+    }
     return this.quoteService.createQuote(request, sourceProvider, destinationProvider, customerId);
   }
 
@@ -722,7 +780,9 @@ export class PaymentServices {
     const customer = this.customer(request.customerId);
     const merchant = this.merchant(request.merchantId);
     const sourceProvider = this.provider(request.sourceProviderId);
-    const destinationProvider = this.provider(merchant.destinationProviderId);
+    const destinationProvider = this.provider(
+      request.destinationProviderId ?? merchant.destinationProviderId,
+    );
     return this.processingService.process(
       request,
       customer,
@@ -862,7 +922,9 @@ export class PaymentServices {
 
   hydrate(request: PaymentRequest, publicAppUrlOverride?: string) {
     const merchant = this.merchant(request.merchantId);
-    const destination = this.provider(merchant.destinationProviderId);
+    const destination = this.provider(
+      request.destinationProviderId ?? merchant.destinationProviderId,
+    );
     const source = request.sourceProviderId ? this.provider(request.sourceProviderId) : null;
     const customer = request.customerId ? this.customer(request.customerId) : null;
     const paymentLink = publicAppUrlOverride
